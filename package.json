@@ -1,0 +1,40 @@
+{
+  "name": "vax",
+  "version": "0.9.0",
+  "description": "Vax — AI image generation frontend for ComfyUI. Reference library, Vex integration, IP-Adapter, LoRA support.",
+  "main": "src/main.js",
+  "author": "Raven",
+  "license": "ISC",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.raven.vax",
+    "productName": "Vax",
+    "copyright": "Raven",
+    "directories": { "output": "dist" },
+    "win": {
+      "target": "nsis",
+      "icon": "src/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vax"
+    },
+    "files": [
+      "src/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "!cleanup-library.js"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^42.2.0",
+    "electron-builder": "^26.8.1"
+  }
+}

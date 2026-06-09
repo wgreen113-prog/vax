@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Runtime data — personal reference library, generated images, knowledge bases
+data/
+
+# Backup files from editing
+*.bak
+*.bak-*
+
+# Logs
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+
+# Electron builder cache
+.webpack/
+out/

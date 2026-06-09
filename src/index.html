@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vax</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:    #0a0a0a;
+    --bg2:   #111111;
+    --bg3:   #1a1a1a;
+    --bg4:   #222222;
+    --line:  #2a2a2a;
+    --text:  #e0e0e0;
+    --muted: #555555;
+    --cyan:  #00e5ff;
+    --red:   #ff3b3b;
+    --green: #00ff88;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; overflow: hidden; }
+
+  /* ── Titlebar ── */
+  .titlebar {
+    height: 36px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    -webkit-app-region: drag;
+    flex-shrink: 0;
+  }
+  .titlebar-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    color: var(--cyan);
+    text-transform: uppercase;
+    flex: 1;
+  }
+  .titlebar-status {
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-dot.online { background: var(--green); }
+  .status-dot.offline { background: var(--red); }
+  .win-controls { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+  .win-btn {
+    width: 28px; height: 20px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, color 0.15s;
+  }
+  .win-btn:hover { background: var(--bg3); color: var(--text); }
+  .win-btn.close:hover { background: var(--red); color: #fff; border-color: var(--red); }
+
+  /* ── Layout ── */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .body { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 240px;
+    background: var(--bg2);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: width 0.22s ease, opacity 0.2s ease;
+  }
+  .sidebar.collapsed {
+    width: 0;
+    opacity: 0;
+    border-right-width: 0;
+    pointer-events: none;
+  }
+
+  /* ── Sidebar toggle ── */
+  .sidebar-toggle {
+    width: 28px; height: 20px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, color 0.15s;
+    -webkit-app-region: no-drag;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+  .sidebar-toggle:hover { background: var(--bg3); color: var(--cyan); border-color: var(--cyan); }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    .sidebar { width: 200px; }
+  }
+  .sidebar-section {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .sidebar input, .sidebar select, .sidebar textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+    resize: none;
+  }
+  .sidebar input:focus, .sidebar select:focus, .sidebar textarea:focus {
+    border-color: var(--cyan);
+  }
+  .sidebar textarea { min-height: 80px; }
+  .sidebar select option { background: var(--bg3); }
+  .param-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .param-row label { font-size: 11px; color: var(--muted); width: 70px; flex-shrink: 0; }
+  .param-row input[type=number] { flex: 1; }
+  .param-row input[type=range] { flex: 1; accent-color: var(--cyan); }
+  .param-row span { font-size: 11px; color: var(--cyan); width: 28px; text-align: right; }
+
+  /* ── Generate button ── */
+  .gen-btn {
+    margin: 12px;
+    padding: 10px;
+    background: var(--cyan);
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .gen-btn:hover { opacity: 0.85; }
+  .gen-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .gen-btn.generating { background: var(--muted); color: var(--text); }
+
+  /* ── Main area ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ── Tab bar ── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg2);
+    flex-shrink: 0;
+  }
+  .tab {
+    padding: 10px 20px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  /* ── Library tab ── */
+  #tabLibrary { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .library-toolbar {
+    padding: 10px 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .toolbar-btn {
+    padding: 6px 12px;
+    background: var(--bg3);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .toolbar-btn:hover { background: var(--bg4); border-color: var(--cyan); color: var(--cyan); }
+  .tag-filter {
+    flex: 1;
+    max-width: 220px;
+  }
+  .selected-count {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .selected-count span { color: var(--cyan); font-weight: 600; }
+
+  /* ── Image grid ── */
+  .library-grid {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-content: start;
+  }
+  .library-grid::-webkit-scrollbar { width: 6px; }
+  .library-grid::-webkit-scrollbar-track { background: transparent; }
+  .library-grid::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* Drop zone */
+  .library-grid.drag-over { outline: 2px dashed var(--cyan); outline-offset: -8px; }
+
+  .ref-card {
+    width: 180px;
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .ref-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .ref-card.selected { border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan), 0 0 12px rgba(0,229,255,0.3); }
+
+  .library-grid.view-small .ref-card { width: 120px; }
+  .library-grid.view-large .ref-card { width: 260px; }
+
+  .card-thumb {
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg3);
+  }
+  .card-thumb img {
+    width: 180px;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+  }
+  .library-grid.view-small .card-thumb img { width: 120px; height: 120px; }
+  .library-grid.view-large .card-thumb img { width: 260px; height: 260px; }
+  .ref-card-info {
+    padding: 6px 8px;
+  }
+  .ref-card-name {
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+  .ref-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .tag-chip {
+    font-size: 10px;
+    padding: 1px 5px;
+    background: var(--bg4);
+    border-radius: 3px;
+    color: var(--muted);
+  }
+  .ref-card-sel {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--cyan);
+    color: #000;
+    font-size: 11px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .ref-card.selected .ref-card-sel { display: flex; }
+
+  /* expand icon on hover */
+  .card-expand {
+    position: absolute;
+    top: 6px; left: 6px;
+    width: 22px; height: 22px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-in;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .ref-card:hover .card-expand { display: flex; }
+  .card-expand:hover { color: var(--cyan); border-color: var(--cyan); }
+
+  .empty-library {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-library .big { font-size: 40px; margin-bottom: 12px; }
+  .empty-library p { font-size: 13px; line-height: 1.6; }
+
+  /* ── Output tab ── */
+  #tabOutput { flex: 1; overflow: hidden; display: none; flex-direction: column; }
+  .output-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 24px;
+  }
+  .output-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    display: none;
+  }
+  .output-placeholder {
+    text-align: center;
+    color: var(--muted);
+  }
+  .output-placeholder .big { font-size: 40px; margin-bottom: 12px; }
+  .output-toolbar {
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* ── Lightbox ── */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 90vw;
+    max-height: 90vh;
+    object-fit: contain;
+    border-radius: 4px;
+    box-shadow: 0 0 60px rgba(0,0,0,0.8);
+  }
+  .lightbox-name {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: var(--muted);
+    background: rgba(0,0,0,0.6);
+    padding: 4px 12px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .lightbox-close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    font-size: 22px;
+    color: var(--muted);
+    cursor: pointer;
+    line-height: 1;
+  }
+  .lightbox-close:hover { color: var(--text); }
+
+  /* ── Tag editor modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    width: 360px;
+    max-width: 90vw;
+  }
+  .modal h3 { font-size: 13px; margin-bottom: 14px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
+  .modal input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .modal input:focus { border-color: var(--cyan); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .modal-actions button {
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--bg3);
+    color: var(--text);
+    transition: background 0.15s;
+  }
+  .modal-actions button:hover { background: var(--bg4); }
+  .modal-actions .primary { background: var(--cyan); color: #000; border-color: var(--cyan); font-weight: 600; }
+  .modal-actions .primary:hover { opacity: 0.85; }
+  .modal-actions .danger { color: var(--red); border-color: var(--red); }
+  .modal-actions .danger:hover { background: rgba(255,59,59,0.1); }
+
+  /* ── Ask Vex button ── */
+  .ask-vex-btn {
+    width: 100%;
+    padding: 7px;
+    background: transparent;
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: background 0.15s;
+  }
+  .ask-vex-btn:hover { background: rgba(0,229,255,0.08); }
+  .ask-vex-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .ask-vex-btn.thinking { opacity: 0.6; }
+
+  /* ── Progress bar ── */
+  .progress-bar {
+    height: 2px;
+    background: var(--bg3);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--cyan);
+    width: 0%;
+    transition: width 0.3s;
+  }
+  .progress-fill.indeterminate {
+    width: 30%;
+    animation: slide 1.2s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(400%); }
+  }
+
+  /* ── History tab ── */
+  #tabHistory { flex: 1; overflow: hidden; display: none; flex-direction: column; }
+  .history-grid {
+    flex: 1; overflow-y: auto; padding: 16px;
+    display: flex; flex-wrap: wrap; gap: 12px; align-content: start;
+  }
+  .history-grid::-webkit-scrollbar { width: 6px; }
+  .history-grid::-webkit-scrollbar-track { background: transparent; }
+  .history-grid::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+  .history-card {
+    width: 180px; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 6px; overflow: hidden; cursor: pointer; position: relative;
+    flex-shrink: 0; transition: border-color 0.15s, transform 0.1s;
+  }
+  .history-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .history-card img { width: 180px; height: 180px; object-fit: cover; display: block; }
+  .history-card-info { padding: 6px 8px; }
+  .history-card-time { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .history-card-prompt {
+    font-size: 10px; color: var(--text); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .history-card-actions {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 36px;
+    background: rgba(0,0,0,0.75); display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  }
+  .history-card:hover .history-card-actions { display: flex; }
+  .history-action-btn {
+    padding: 5px 14px; border-radius: 4px; font-size: 11px; cursor: pointer;
+    border: 1px solid var(--cyan); background: transparent; color: var(--cyan);
+    transition: background 0.15s;
+  }
+  .history-action-btn:hover { background: rgba(0,229,255,0.15); }
+  .history-empty {
+    text-align: center; padding: 60px 20px; color: var(--muted); width: 100%;
+  }
+  .history-empty .big { font-size: 40px; margin-bottom: 12px; }
+
+  /* ── Batch modal ── */
+  .batch-modal {
+    background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 20px; width: 480px; max-width: 90vw;
+  }
+  .batch-modal h3 { font-size: 13px; margin-bottom: 8px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
+  .batch-modal p { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .batch-modal textarea {
+    width: 100%; height: 160px; background: var(--bg3); border: 1px solid var(--line);
+    color: var(--text); border-radius: 4px; padding: 8px; font-size: 12px;
+    font-family: inherit; outline: none; resize: vertical; margin-bottom: 10px;
+  }
+  .batch-modal textarea:focus { border-color: var(--cyan); }
+  .batch-progress { font-size: 12px; color: var(--muted); margin-bottom: 8px; min-height: 18px; }
+  .batch-progress span { color: var(--cyan); }
+
+  /* ───────────── polish pass ───────────── */
+
+  /* Cyan scrollbars (Chromium's default grey ones break the look).
+     The library/history grids keep their own slim 6px variant. */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border: 2px solid var(--bg2); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+
+  /* Generated image: subtle lift so it reads as the focal point */
+  .output-img { box-shadow: 0 8px 40px rgba(0,0,0,0.5); }
+
+  /* Generate button: gentle glow on hover for affordance */
+  .gen-btn:hover:not(:disabled) { box-shadow: 0 0 18px rgba(0,229,255,0.35); }
+
+  /* Cards ease in as the grid renders instead of snapping */
+  .ref-card, .history-card { animation: card-in 0.16s ease-out; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Titlebar -->
+  <div class="titlebar">
+    <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+    <div class="titlebar-title">// VAX</div>
+    <div class="titlebar-status">
+      <div class="status-dot" id="comfyDot"></div>
+      <span id="comfyStatus">checking...</span>
+    </div>
+    <div class="win-controls">
+      <button class="win-btn" onclick="window.vax.minimize()">─</button>
+      <button class="win-btn" onclick="window.vax.maximize()">□</button>
+      <button class="win-btn close" onclick="window.vax.close()">✕</button>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="body">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Checkpoint</div>
+        <select id="checkpointSel"><option value="sd_xl_base_1.0.safetensors">sd_xl_base_1.0</option></select>
+        <div class="sidebar-label" style="margin-top:8px">LoRA <span style="color:var(--muted);font-size:10px">(optional)</span></div>
+        <select id="loraSel"><option value="">— none —</option></select>
+        <div class="param-row" id="loraStrengthRow" style="display:none;margin-top:6px">
+          <label>Strength</label>
+          <input type="range" id="loraStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('loraStrengthVal').textContent=this.value" />
+          <span id="loraStrengthVal">0.8</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section" style="flex:1;overflow-y:auto">
+        <div class="sidebar-label">Describe It</div>
+        <textarea id="describeInput" placeholder="Tell Vex what you want in plain English..." style="min-height:60px;margin-bottom:6px"></textarea>
+        <button class="ask-vex-btn" id="askVexBtn" onclick="askVex()">⚡ Ask Vex</button>
+
+        <div class="sidebar-label" style="margin-top:10px">Prompt</div>
+        <textarea id="promptInput" placeholder="Describe what to generate..." style="min-height:80px;margin-bottom:8px"></textarea>
+        <div class="sidebar-label" style="margin-top:4px">Negative</div>
+        <textarea id="negPrompt" style="min-height:50px">blurry, low quality, watermark, text, ugly</textarea>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Parameters</div>
+        <div class="param-row">
+          <label>Steps</label>
+          <input type="range" id="stepsRange" min="10" max="60" value="30" oninput="document.getElementById('stepsVal').textContent=this.value" />
+          <span id="stepsVal">30</span>
+        </div>
+        <div class="param-row">
+          <label>CFG</label>
+          <input type="range" id="cfgRange" min="1" max="15" step="0.5" value="7" oninput="document.getElementById('cfgVal').textContent=this.value" />
+          <span id="cfgVal">7</span>
+        </div>
+        <div class="param-row">
+          <label>Width</label>
+          <input type="number" id="widthInput" value="1024" min="512" max="2048" step="64" />
+        </div>
+        <div class="param-row">
+          <label>Height</label>
+          <input type="number" id="heightInput" value="1024" min="512" max="2048" step="64" />
+        </div>
+        <div class="param-row" id="refStrengthRow" style="display:none;opacity:0.5">
+          <label>Ref</label>
+          <input type="range" id="refStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('refStrengthVal').textContent=this.value" />
+          <span id="refStrengthVal">0.8</span>
+        </div>
+      </div>
+
+      <button class="gen-btn" id="genBtn" onclick="generate()">Generate</button>
+      <button class="gen-btn" onclick="openBatchModal()" style="margin:0 12px 12px;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:11px">⚡ Batch Queue</button>
+
+    </div>
+
+    <!-- Main -->
+    <div class="main">
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <div class="tab active" id="tabLibraryBtn" onclick="switchTab('Library')">Library</div>
+        <div class="tab" id="tabOutputBtn" onclick="switchTab('Output')">Output</div>
+        <div class="tab" id="tabHistoryBtn" onclick="switchTab('History')">History <span id="historyCount" style="font-size:10px;color:var(--muted)"></span></div>
+      </div>
+
+      <!-- Library tab -->
+      <div id="tabLibrary">
+        <div class="library-toolbar">
+          <button class="toolbar-btn" onclick="importImages()">+ Import</button>
+          <button class="toolbar-btn" onclick="clearSelection()">Clear Selection</button>
+          <input class="toolbar-btn tag-filter" type="text" id="tagFilter" placeholder="Filter by tag..." oninput="renderLibrary()" style="cursor:text" />
+          <div class="selected-count">Selected: <span id="selCount">0</span></div>
+          <div style="display:flex;gap:4px;margin-left:auto">
+            <button class="toolbar-btn" id="viewSmallBtn" onclick="setLibView('small')" title="Small">▪▪</button>
+            <button class="toolbar-btn" id="viewMedBtn"  onclick="setLibView('medium')" title="Medium" style="border-color:var(--cyan);color:var(--cyan)">▪▪</button>
+            <button class="toolbar-btn" id="viewLargeBtn" onclick="setLibView('large')" title="Large">▬</button>
+          </div>
+        </div>
+        <div class="library-grid" id="libraryGrid"
+          ondragover="event.preventDefault();this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="handleDrop(event)">
+        </div>
+      </div>
+
+      <!-- Output tab -->
+      <div id="tabOutput">
+        <div class="output-area">
+          <div class="output-placeholder" id="outputPlaceholder">
+            <div class="big">◈</div>
+            <p>Generated images will appear here</p>
+          </div>
+          <img class="output-img" id="outputImg" alt="" />
+        </div>
+        <div class="output-toolbar">
+          <button class="toolbar-btn" onclick="window.vax.openOutputFolder()">Open Output Folder</button>
+          <button class="toolbar-btn" id="saveToLibBtn" onclick="saveOutputToLibrary()" style="display:none;border-color:#bf00ff;color:#bf00ff">+ Library</button>
+          <button class="toolbar-btn" id="copyPromptBtn" onclick="copyLastPrompt()" style="display:none">Copy Prompt</button>
+          <button class="toolbar-btn" id="describeBtn" onclick="describeOutput()" style="display:none">Describe for AI</button>
+          <button class="toolbar-btn" id="sendToVexBtn" onclick="sendImageToVex()" style="display:none;border-color:var(--cyan);color:var(--cyan)">⚡ Send to Vex</button>
+        </div>
+        <div id="descriptionBox" style="display:none;padding:10px 16px;border-top:1px solid var(--line);flex-shrink:0">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:0.08em;text-transform:uppercase">Image Description</div>
+          <textarea id="descriptionText" readonly style="width:100%;height:80px;background:var(--bg3);border:1px solid var(--line);color:var(--text);border-radius:4px;padding:8px;font-size:12px;font-family:inherit;resize:none;outline:none"></textarea>
+          <button class="toolbar-btn" onclick="copyDescription(this)" style="margin-top:6px">Copy</button>
+        </div>
+      </div>
+
+      <!-- History tab -->
+      <div id="tabHistory">
+        <div class="library-toolbar">
+          <span style="font-size:11px;color:var(--muted)">Generated this session + saved history</span>
+          <button class="toolbar-btn" style="margin-left:auto" onclick="clearHistory()">Clear History</button>
+        </div>
+        <div class="history-grid" id="historyGrid"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox-close" onclick="closeLightbox()">✕</div>
+  <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()" />
+  <div class="lightbox-name" id="lightboxName"></div>
+</div>
+
+<!-- Tag editor modal -->
+<div class="modal-overlay" id="tagModal">
+  <div class="modal">
+    <h3>Edit Reference</h3>
+    <input type="text" id="tagModalName" placeholder="Name..." style="margin-bottom:8px" />
+    <input type="text" id="tagModalTags" placeholder="Tags (comma separated): armor, neon, cyberpunk..." />
+    <div class="modal-actions">
+      <button class="danger" onclick="deleteRef()">Delete</button>
+      <button onclick="closeTagModal()">Cancel</button>
+      <button class="primary" onclick="saveRefTags()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch modal -->
+<div class="modal-overlay" id="batchModal">
+  <div class="batch-modal">
+    <h3>⚡ Batch Queue</h3>
+    <p>One prompt per line. Uses current settings (model, LoRA, steps, etc.) for all.</p>
+    <textarea id="batchPrompts" placeholder="cyberpunk warrior in neon city&#10;dark knight standing in rain&#10;armored figure on rooftop..."></textarea>
+    <div class="batch-progress" id="batchProgress"></div>
+    <div class="modal-actions">
+      <button onclick="closeBatchModal()">Cancel</button>
+      <button class="primary" id="batchRunBtn" onclick="runBatch()">Run Queue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let library = []
+let selectedIds = new Set()
+let editingRefId = null
+let generationHistory = []
+
+// ── Boot ──────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  await loadHistoryFromStorage()
+  await checkComfy()
+  await loadLibrary()
+  await loadCheckpoints()
+  await loadLoras()
+  setInterval(checkComfy, 15000)
+
+  // Listen for prompts pushed from Vex
+  window.vax.onVexPrompt(({ prompt, negative }) => {
+    if (prompt) document.getElementById('promptInput').value = prompt
+    if (negative) document.getElementById('negPrompt').value = negative
+    // Flash the prompt box so Wayne knows it landed
+    const box = document.getElementById('promptInput')
+    box.style.borderColor = 'var(--cyan)'
+    setTimeout(() => box.style.borderColor = '', 1500)
+    switchTab('Library')
+  })
+})
+
+// ── ComfyUI status ─────────────────────────────────────
+let comfyWasOnline = false
+async function checkComfy() {
+  const r = await window.vax.checkComfy()
+  const dot = document.getElementById('comfyDot')
+  const status = document.getElementById('comfyStatus')
+  if (r.online) {
+    dot.className = 'status-dot online'
+    status.textContent = 'ComfyUI online'
+    if (!comfyWasOnline) {
+      // just came online — refresh model lists
+      await loadCheckpoints()
+      await loadLoras()
+    }
+    comfyWasOnline = true
+  } else {
+    dot.className = 'status-dot offline'
+    status.textContent = 'ComfyUI offline'
+    comfyWasOnline = false
+  }
+}
+
+// ── Sidebar toggle ─────────────────────────────────────
+let sidebarOpen = true
+function toggleSidebar() {
+  const sidebar = document.querySelector('.sidebar')
+  sidebarOpen = !sidebarOpen
+  sidebar.classList.toggle('collapsed', !sidebarOpen)
+  document.getElementById('sidebarToggle').style.color = sidebarOpen ? '' : 'var(--cyan)'
+  document.getElementById('sidebarToggle').style.borderColor = sidebarOpen ? '' : 'var(--cyan)'
+}
+
+// ── Checkpoints ────────────────────────────────────────
+async function loadCheckpoints() {
+  const ckpts = await window.vax.listCheckpoints()
+  const sel = document.getElementById('checkpointSel')
+  if (ckpts.length > 0) {
+    sel.innerHTML = ckpts.map(c => `<option value="${c}">${c}</option>`).join('')
+  }
+}
+
+// ── LoRAs ──────────────────────────────────────────────
+async function loadLoras() {
+  const loras = await window.vax.listLoras()
+  const sel = document.getElementById('loraSel')
+  sel.innerHTML = '<option value="">— none —</option>'
+  if (loras.length > 0) {
+    sel.innerHTML += loras.map(l => `<option value="${l}">${l}</option>`).join('')
+  }
+  sel.onchange = () => {
+    document.getElementById('loraStrengthRow').style.display = sel.value ? 'flex' : 'none'
+  }
+}
+
+// ── Library ────────────────────────────────────────────
+async function loadLibrary() {
+  library = await window.vax.listLibrary()
+  renderLibrary()
+}
+
+function setLibView(size) {
+  const grid = document.getElementById('libraryGrid')
+  grid.classList.remove('view-small', 'view-large')
+  if (size === 'small') grid.classList.add('view-small')
+  if (size === 'large') grid.classList.add('view-large')
+  // Highlight active button
+  document.getElementById('viewSmallBtn').style.borderColor = size === 'small' ? 'var(--cyan)' : ''
+  document.getElementById('viewSmallBtn').style.color      = size === 'small' ? 'var(--cyan)' : ''
+  document.getElementById('viewMedBtn').style.borderColor  = size === 'medium' ? 'var(--cyan)' : ''
+  document.getElementById('viewMedBtn').style.color        = size === 'medium' ? 'var(--cyan)' : ''
+  document.getElementById('viewLargeBtn').style.borderColor = size === 'large' ? 'var(--cyan)' : ''
+  document.getElementById('viewLargeBtn').style.color       = size === 'large' ? 'var(--cyan)' : ''
+}
+
+function renderLibrary() {
+  const grid = document.getElementById('libraryGrid')
+  const filter = document.getElementById('tagFilter').value.trim().toLowerCase()
+  const filtered = filter
+    ? library.filter(r => r.tags.some(t => t.toLowerCase().includes(filter)) || r.name.toLowerCase().includes(filter))
+    : library
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-library"><div class="big">◈</div><p>No references yet.<br/>Import images or drag &amp; drop them here.</p></div>`
+    return
+  }
+
+  grid.innerHTML = filtered.map(ref => `
+    <div class="ref-card ${selectedIds.has(ref.id) ? 'selected' : ''}"
+         id="card-${ref.id}"
+         onclick="toggleSelect('${ref.id}')"
+         ondblclick="openTagModal('${ref.id}')">
+      <div class="card-thumb">
+        <img src="${ref.dataUrl}" alt="${ref.name}" />
+        <div class="card-expand" onclick="event.stopPropagation(); openLightbox('${ref.id}')" title="View full size">⤢</div>
+      </div>
+      <div class="ref-card-info">
+        <div class="ref-card-name">${selectedIds.has(ref.id) ? '<span style="color:var(--cyan);font-size:10px">✓ REF</span> ' : ''}${ref.name}</div>
+        <div class="ref-card-tags">${ref.tags.map(t => `<span class="tag-chip">${t}</span>`).join('')}</div>
+      </div>
+      <div class="ref-card-sel">✓</div>
+    </div>
+  `).join('')
+
+  updateSelCount()
+}
+
+function toggleSelect(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id)
+  else selectedIds.add(id)
+  renderLibrary()
+  updateRefStrengthVisibility()
+}
+
+function clearSelection() {
+  selectedIds.clear()
+  renderLibrary()
+  updateRefStrengthVisibility()
+}
+
+function updateRefStrengthVisibility() {
+  const row = document.getElementById('refStrengthRow')
+  if (selectedIds.size > 0) {
+    row.style.display = 'flex'
+    row.style.opacity = '1'
+  } else {
+    row.style.display = 'none'
+  }
+}
+
+function updateSelCount() {
+  document.getElementById('selCount').textContent = selectedIds.size
+}
+
+// ── Import ─────────────────────────────────────────────
+async function importImages() {
+  const paths = await window.vax.pickImages()
+  if (!paths.length) return
+  setProgress(true)
+  for (const p of paths) {
+    await window.vax.importImage({ srcPath: p, tags: [], name: '' })
+  }
+  await loadLibrary()
+  setProgress(false)
+}
+
+async function handleDrop(event) {
+  event.preventDefault()
+  event.currentTarget.classList.remove('drag-over')
+  const files = Array.from(event.dataTransfer.files).filter(f => f.type.startsWith('image/'))
+  if (!files.length) return
+  setProgress(true)
+  let imported = 0
+  for (const file of files) {
+    // Electron 32+ removed File.path — resolve the real path via webUtils
+    const srcPath = window.vax.getPathForFile(file)
+    if (!srcPath) continue
+    const res = await window.vax.importImage({ srcPath, tags: [], name: file.name.replace(/\.[^.]+$/, '') })
+    if (res && res.success) imported++
+  }
+  await loadLibrary()
+  setProgress(false)
+  if (imported === 0) alert('Could not import those files — try the + Import button instead.')
+}
+
+// ── Lightbox ───────────────────────────────────────────
+function openLightbox(id) {
+  const ref = library.find(r => r.id === id)
+  if (!ref) return
+  document.getElementById('lightboxImg').src = ref.dataUrl
+  document.getElementById('lightboxName').textContent = ref.name + (ref.tags.length ? ' — ' + ref.tags.join(', ') : '')
+  document.getElementById('lightbox').classList.add('open')
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open')
+  document.getElementById('lightboxImg').src = ''
+}
+
+// Close on Escape
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeLightbox()
+    closeTagModal()
+  }
+})
+
+// ── Tag modal ──────────────────────────────────────────
+function openTagModal(id) {
+  editingRefId = id
+  const ref = library.find(r => r.id === id)
+  if (!ref) return
+  document.getElementById('tagModalName').value = ref.name
+  document.getElementById('tagModalTags').value = ref.tags.join(', ')
+  document.getElementById('tagModal').classList.add('open')
+}
+
+function closeTagModal() {
+  document.getElementById('tagModal').classList.remove('open')
+  editingRefId = null
+}
+
+async function saveRefTags() {
+  if (!editingRefId) return
+  const tags = document.getElementById('tagModalTags').value
+    .split(',').map(t => t.trim()).filter(Boolean)
+  await window.vax.updateRefTags({ id: editingRefId, tags })
+  await loadLibrary()
+  closeTagModal()
+}
+
+async function deleteRef() {
+  if (!editingRefId) return
+  await window.vax.deleteRef(editingRefId)
+  selectedIds.delete(editingRefId)
+  await loadLibrary()
+  closeTagModal()
+}
+
+// Close modal on overlay click
+document.getElementById('tagModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeTagModal()
+})
+
+// ── Tabs ───────────────────────────────────────────────
+function switchTab(name) {
+  document.getElementById('tabLibrary').style.display = name === 'Library' ? 'flex' : 'none'
+  document.getElementById('tabOutput').style.display  = name === 'Output'  ? 'flex' : 'none'
+  document.getElementById('tabHistory').style.display = name === 'History' ? 'flex' : 'none'
+  document.getElementById('tabLibraryBtn').classList.toggle('active', name === 'Library')
+  document.getElementById('tabOutputBtn').classList.toggle('active', name === 'Output')
+  document.getElementById('tabHistoryBtn').classList.toggle('active', name === 'History')
+  if (name === 'History') renderHistory()
+}
+
+// ── Ask Vex ────────────────────────────────────────────
+async function askVex() {
+  const description = document.getElementById('describeInput').value.trim()
+  if (!description) return
+
+  const btn = document.getElementById('askVexBtn')
+  btn.disabled = true
+  btn.classList.add('thinking')
+  btn.textContent = '⚡ Thinking...'
+
+  // Collect tags from selected refs to give Vex style context
+  const selectedTags = []
+  for (const id of selectedIds) {
+    const ref = library.find(r => r.id === id)
+    if (ref && ref.tags.length > 0) selectedTags.push(...ref.tags)
+  }
+
+  const r = await window.vax.promptFromDescription({ description, selectedTags })
+
+  btn.disabled = false
+  btn.classList.remove('thinking')
+  btn.textContent = '⚡ Ask Vex'
+
+  if (r.success) {
+    document.getElementById('promptInput').value = r.prompt
+    if (r.negative) document.getElementById('negPrompt').value = r.negative
+  } else {
+    alert('Vex error: ' + r.error)
+  }
+}
+
+// ── Generate ───────────────────────────────────────────
+let generating = false
+async function generate() {
+  if (generating) return
+  generating = true
+  const btn = document.getElementById('genBtn')
+  btn.disabled = true
+  btn.classList.add('generating')
+  btn.textContent = 'Generating...'
+  setProgress(true)
+
+  const resetUI = () => {
+    setProgress(false)
+    btn.disabled = false
+    btn.classList.remove('generating')
+    btn.textContent = 'Generate'
+    generating = false
+  }
+
+  try {
+    const params = {
+      prompt:      document.getElementById('promptInput').value,
+      negPrompt:   document.getElementById('negPrompt').value,
+      steps:       parseInt(document.getElementById('stepsRange').value),
+      cfg:         parseFloat(document.getElementById('cfgRange').value),
+      width:       parseInt(document.getElementById('widthInput').value),
+      height:      parseInt(document.getElementById('heightInput').value),
+      checkpoint:   document.getElementById('checkpointSel').value,
+      loraName:     document.getElementById('loraSel').value || null,
+      loraStrength: parseFloat(document.getElementById('loraStrengthRange').value),
+      refStrength:  parseFloat(document.getElementById('refStrengthRange').value),
+      refImages:   Array.from(selectedIds).map(id => {
+        const ref = library.find(r => r.id === id)
+        return ref ? ref.dataUrl : null
+      }).filter(Boolean)
+    }
+
+    lastUsedPrompt = params.prompt
+    lastUsedNeg    = params.negPrompt || ''
+    const r = await window.vax.generateImage(params)
+    resetUI()
+
+    if (r.success) {
+      const img = document.getElementById('outputImg')
+      const placeholder = document.getElementById('outputPlaceholder')
+      img.src = r.dataUrl
+      img.style.display = 'block'
+      placeholder.style.display = 'none'
+      lastOutputDataUrl = r.dataUrl
+      document.getElementById('saveToLibBtn').style.display = 'inline-block'
+      document.getElementById('copyPromptBtn').style.display = 'inline-block'
+      document.getElementById('describeBtn').style.display = 'inline-block'
+      document.getElementById('sendToVexBtn').style.display = 'inline-block'
+      document.getElementById('descriptionBox').style.display = 'none'
+      document.getElementById('descriptionText').value = ''
+      pushToHistory({ dataUrl: r.dataUrl, prompt: params.prompt, negative: params.negPrompt, checkpoint: params.checkpoint })
+      switchTab('Output')
+    } else {
+      alert('Generation failed: ' + r.error)
+    }
+  } catch(e) {
+    resetUI()
+    alert('Unexpected error: ' + e.message)
+  }
+}
+
+// ── Describe output ────────────────────────────────────
+let lastOutputDataUrl = null
+let lastUsedPrompt = ''
+let lastUsedNeg = ''
+
+async function describeOutput() {
+  if (!lastOutputDataUrl) return
+  const btn = document.getElementById('describeBtn')
+  btn.textContent = 'Describing...'
+  btn.disabled = true
+
+  const r = await window.vax.describeImage({ dataUrl: lastOutputDataUrl })
+
+  btn.textContent = 'Describe for AI'
+  btn.disabled = false
+
+  if (r.success) {
+    document.getElementById('descriptionBox').style.display = 'block'
+    document.getElementById('descriptionText').value = r.description
+  } else {
+    alert('Description failed: ' + r.error)
+  }
+}
+
+function copyDescription(btn) {
+  const text = document.getElementById('descriptionText').value
+  navigator.clipboard.writeText(text).then(() => {
+    if (!btn) return
+    btn.textContent = 'Copied!'
+    setTimeout(() => btn.textContent = 'Copy', 1500)
+  })
+}
+
+async function saveOutputToLibrary() {
+  if (!lastOutputDataUrl) return
+  const btn = document.getElementById('saveToLibBtn')
+  btn.textContent = 'Saving...'
+  btn.disabled = true
+  const result = await window.vax.saveGeneratedToLibrary({
+    dataUrl: lastOutputDataUrl,
+    prompt: lastUsedPrompt
+  })
+  btn.disabled = false
+  if (result.success) {
+    btn.textContent = '✓ Saved'
+    btn.style.borderColor = 'var(--green)'
+    btn.style.color = 'var(--green)'
+    // Refresh library if we're on that tab
+    if (document.querySelector('.tab.active') && document.querySelector('.tab.active').textContent.includes('Library')) {
+      loadLibrary()
+    }
+    setTimeout(() => {
+      btn.textContent = '+ Library'
+      btn.style.borderColor = '#bf00ff'
+      btn.style.color = '#bf00ff'
+    }, 2000)
+  } else {
+    btn.textContent = '✗ Failed'
+    setTimeout(() => { btn.textContent = '+ Library'; btn.disabled = false }, 2000)
+  }
+}
+
+function copyLastPrompt() {
+  if (!lastUsedPrompt) return
+  const text = lastUsedNeg
+    ? `\`\`\`\n${lastUsedPrompt}\n\`\`\`\n\nNegative:\n\`\`\`\n${lastUsedNeg}\n\`\`\``
+    : `\`\`\`\n${lastUsedPrompt}\n\`\`\``
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyPromptBtn')
+    btn.textContent = 'Copied!'
+    setTimeout(() => btn.textContent = 'Copy Prompt', 1500)
+  })
+}
+
+async function sendImageToVex() {
+  if (!lastOutputDataUrl) return
+  const btn = document.getElementById('sendToVexBtn')
+  btn.textContent = '...'
+  btn.disabled = true
+  const result = await window.vax.sendToVex({ dataUrl: lastOutputDataUrl })
+  btn.disabled = false
+  if (result && result.ok) {
+    btn.textContent = '✓ sent'
+    setTimeout(() => { btn.textContent = '⚡ Send to Vex' }, 2000)
+  } else {
+    btn.textContent = '✗ Vex not running'
+    setTimeout(() => { btn.textContent = '⚡ Send to Vex' }, 2000)
+  }
+}
+
+// ── Generation History (disk-backed) ───────────────────
+async function loadHistoryFromStorage() {
+  try {
+    generationHistory = await window.vax.historyList() || []
+  } catch(e) { generationHistory = [] }
+  updateHistoryCount()
+}
+
+async function pushToHistory(entry) {
+  // Persist to disk via main process
+  const result = await window.vax.historyAdd({
+    dataUrl: entry.dataUrl,
+    prompt: entry.prompt || '',
+    negative: entry.negative || '',
+    checkpoint: entry.checkpoint || ''
+  })
+  if (result.success) {
+    // Reload from disk so we have the canonical list
+    generationHistory = await window.vax.historyList() || []
+    updateHistoryCount()
+    if (document.getElementById('tabHistory').style.display === 'flex') renderHistory()
+  }
+}
+
+function updateHistoryCount() {
+  const el = document.getElementById('historyCount')
+  if (el) el.textContent = generationHistory.length > 0 ? `(${generationHistory.length})` : ''
+}
+
+function formatHistoryTime(ts) {
+  if (!ts) return ''
+  try {
+    const d = new Date(ts)
+    if (isNaN(d.getTime())) return ts
+    const now = new Date()
+    const sameDay = d.toDateString() === now.toDateString()
+    return sameDay ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                   : d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  } catch(e) { return ts }
+}
+
+function renderHistory() {
+  const grid = document.getElementById('historyGrid')
+  if (generationHistory.length === 0) {
+    grid.innerHTML = `<div class="history-empty"><div class="big">◈</div><p>Nothing generated yet.</p></div>`
+    return
+  }
+  grid.innerHTML = generationHistory.map(h => `
+    <div class="history-card">
+      <img src="${h.dataUrl}" alt="" onclick="historyToOutput('${h.id}')" />
+      <div class="history-card-actions">
+        <button class="history-action-btn" onclick="historyToOutput('${h.id}')">View Output</button>
+        <button class="history-action-btn" onclick="historyReusePrompt('${h.id}')">Reuse Prompt</button>
+        <button class="history-action-btn" onclick="historySaveToLib('${h.id}')">+ Library</button>
+        <button class="history-action-btn" style="border-color:var(--red);color:var(--red)" onclick="historyDelete('${h.id}')">Delete</button>
+      </div>
+      <div class="history-card-info">
+        <div class="history-card-time">${formatHistoryTime(h.timestamp)} · ${h.checkpoint ? h.checkpoint.replace('.safetensors','') : ''}</div>
+        <div class="history-card-prompt">${(h.prompt || '(no prompt)').replace(/</g,'&lt;')}</div>
+      </div>
+    </div>
+  `).join('')
+}
+
+async function historyDelete(id) {
+  await window.vax.historyDelete(id)
+  generationHistory = await window.vax.historyList() || []
+  updateHistoryCount()
+  renderHistory()
+}
+
+function historyToOutput(id) {
+  const h = generationHistory.find(x => x.id === id)
+  if (!h) return
+  const img = document.getElementById('outputImg')
+  const placeholder = document.getElementById('outputPlaceholder')
+  img.src = h.dataUrl
+  img.style.display = 'block'
+  placeholder.style.display = 'none'
+  lastOutputDataUrl = h.dataUrl
+  lastUsedPrompt = h.prompt
+  lastUsedNeg = h.negative
+  document.getElementById('saveToLibBtn').style.display = 'inline-block'
+  document.getElementById('copyPromptBtn').style.display = 'inline-block'
+  document.getElementById('describeBtn').style.display = 'inline-block'
+  document.getElementById('sendToVexBtn').style.display = 'inline-block'
+  switchTab('Output')
+}
+
+function historyReusePrompt(id) {
+  const h = generationHistory.find(x => x.id === id)
+  if (!h) return
+  if (h.prompt) document.getElementById('promptInput').value = h.prompt
+  if (h.negative) document.getElementById('negPrompt').value = h.negative
+  switchTab('Library')
+}
+
+async function historySaveToLib(id) {
+  const h = generationHistory.find(x => x.id === id)
+  if (!h) return
+  await window.vax.saveGeneratedToLibrary({ dataUrl: h.dataUrl, prompt: h.prompt })
+  await loadLibrary()
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all generation history?')) return
+  await window.vax.historyClear()
+  generationHistory = []
+  updateHistoryCount()
+  renderHistory()
+}
+
+// ── Batch Queue ────────────────────────────────────────
+let batchRunning = false
+
+function openBatchModal() {
+  document.getElementById('batchModal').classList.add('open')
+  document.getElementById('batchProgress').textContent = ''
+}
+
+function closeBatchModal() {
+  if (batchRunning) return
+  document.getElementById('batchModal').classList.remove('open')
+}
+
+document.getElementById('batchModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget && !batchRunning) closeBatchModal()
+})
+
+async function runBatch() {
+  const raw = document.getElementById('batchPrompts').value.trim()
+  const prompts = raw.split('\n').map(l => l.trim()).filter(Boolean)
+  if (!prompts.length) return
+  if (generating) {
+    document.getElementById('batchProgress').textContent = 'Wait — a single generation is already running.'
+    return
+  }
+
+  batchRunning = true
+  generating = true
+  const runBtn = document.getElementById('batchRunBtn')
+  runBtn.disabled = true
+  runBtn.textContent = 'Running...'
+
+  const baseParams = {
+    negPrompt:    document.getElementById('negPrompt').value,
+    steps:        parseInt(document.getElementById('stepsRange').value),
+    cfg:          parseFloat(document.getElementById('cfgRange').value),
+    width:        parseInt(document.getElementById('widthInput').value),
+    height:       parseInt(document.getElementById('heightInput').value),
+    checkpoint:   document.getElementById('checkpointSel').value,
+    loraName:     document.getElementById('loraSel').value || null,
+    loraStrength: parseFloat(document.getElementById('loraStrengthRange').value),
+    refStrength:  parseFloat(document.getElementById('refStrengthRange').value),
+    refImages:    Array.from(selectedIds).map(id => {
+      const ref = library.find(r => r.id === id)
+      return ref ? ref.dataUrl : null
+    }).filter(Boolean)
+  }
+
+  setProgress(true)
+  let done = 0
+  for (const prompt of prompts) {
+    document.getElementById('batchProgress').innerHTML =
+      `Generating <span>${done + 1}</span> of <span>${prompts.length}</span>: ${prompt.slice(0, 50)}...`
+    const r = await window.vax.generateImage({ ...baseParams, prompt })
+    if (r.success) {
+      pushToHistory({ dataUrl: r.dataUrl, prompt, negative: baseParams.negPrompt, checkpoint: baseParams.checkpoint })
+      lastOutputDataUrl = r.dataUrl
+      lastUsedPrompt = prompt
+      lastUsedNeg = baseParams.negPrompt
+      const img = document.getElementById('outputImg')
+      img.src = r.dataUrl
+      img.style.display = 'block'
+      document.getElementById('outputPlaceholder').style.display = 'none'
+    }
+    done++
+  }
+  setProgress(false)
+
+  document.getElementById('batchProgress').innerHTML =
+    `✓ Done — <span>${done}</span> images generated. Check History tab.`
+  batchRunning = false
+  generating = false
+  runBtn.disabled = false
+  runBtn.textContent = 'Run Queue'
+
+  document.getElementById('saveToLibBtn').style.display = 'inline-block'
+  document.getElementById('copyPromptBtn').style.display = 'inline-block'
+  document.getElementById('sendToVexBtn').style.display = 'inline-block'
+}
+
+// ── Progress ───────────────────────────────────────────
+function setProgress(active) {
+  const fill = document.getElementById('progressFill')
+  if (active) fill.classList.add('indeterminate')
+  else fill.classList.remove('indeterminate')
+}
+</script>
+</body>
+</html>

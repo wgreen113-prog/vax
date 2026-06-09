@@ -1,0 +1,11 @@
+{
+  "comfyHost": "http://127.0.0.1:8000",
+  "ollamaHost": "http://127.0.0.1:11434",
+  "ollamaModel": "dolphin3",
+  "defaultSteps": 30,
+  "defaultCfg": 7,
+  "defaultSampler": "euler",
+  "defaultScheduler": "normal",
+  "defaultWidth": 1024,
+  "defaultHeight": 1024
+}
