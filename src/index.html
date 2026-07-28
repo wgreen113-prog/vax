@@ -3,24 +3,29 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: file: http://127.0.0.1:* http://localhost:*; media-src 'self' data: blob: file: http://127.0.0.1:* http://localhost:*; connect-src 'self' http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self'; frame-src 'none'" />
 <title>Vax</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:    #0a0a0a;
-    --bg2:   #111111;
-    --bg3:   #1a1a1a;
-    --bg4:   #222222;
+    --bg:    #080810;
+    --bg2:   #0e0e1a;
+    --bg3:   #13131f;
+    --bg4:   #191928;
     --line:  #2a2a2a;
     --text:  #e0e0e0;
     --muted: #555555;
     --cyan:  #00e5ff;
-    --red:   #ff3b3b;
-    --green: #00ff88;
+    --red:   #ff1744;
+    --green: #00e676;
+    --accent2: #bf00ff;
+    --mono:  'Share Tech Mono', monospace;
+    --sans:  'Rajdhani', sans-serif;
   }
 
-  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; overflow: hidden; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; overflow: hidden; }
 
   /* ── Titlebar ── */
   .titlebar {
@@ -34,6 +39,7 @@
     flex-shrink: 0;
   }
   .titlebar-title {
+    font-family: var(--mono);
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.15em;
@@ -120,6 +126,7 @@
     border-bottom: 1px solid var(--line);
   }
   .sidebar-label {
+    font-family: var(--mono);
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.12em;
@@ -150,6 +157,8 @@
   .param-row input[type=number] { flex: 1; }
   .param-row input[type=range] { flex: 1; accent-color: var(--cyan); }
   .param-row span { font-size: 11px; color: var(--cyan); width: 28px; text-align: right; }
+  .param-row input[type=checkbox] { flex: 0 0 auto; width: 14px; height: 14px; accent-color: var(--cyan); cursor: pointer; }
+  .param-row span.param-hint { width: auto; text-align: left; }
 
   /* ── Generate button ── */
   .gen-btn {
@@ -159,6 +168,7 @@
     color: #000;
     border: none;
     border-radius: 4px;
+    font-family: var(--mono);
     font-weight: 700;
     font-size: 13px;
     letter-spacing: 0.08em;
@@ -182,6 +192,7 @@
   }
   .tab {
     padding: 10px 20px;
+    font-family: var(--mono);
     font-size: 12px;
     font-weight: 500;
     color: var(--muted);
@@ -330,6 +341,26 @@
   .ref-card:hover .card-expand { display: flex; }
   .card-expand:hover { color: var(--cyan); border-color: var(--cyan); }
 
+  /* composition/pose (ControlNet) pick icon — mirrors .card-expand, opposite corner */
+  .card-comp {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 22px; height: 22px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .ref-card:hover .card-comp, .card-comp.active { display: flex; }
+  .card-comp:hover { color: var(--accent2); border-color: var(--accent2); }
+  .card-comp.active { color: var(--accent2); border-color: var(--accent2); background: rgba(191,0,255,0.15); }
+
   .empty-library {
     grid-column: 1 / -1;
     text-align: center;
@@ -430,7 +461,7 @@
     width: 360px;
     max-width: 90vw;
   }
-  .modal h3 { font-size: 13px; margin-bottom: 14px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
+  .modal h3 { font-family: var(--mono); font-size: 13px; margin-bottom: 14px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
   .modal input {
     width: 100%;
     background: var(--bg3);
@@ -470,7 +501,7 @@
     color: var(--cyan);
     border-radius: 4px;
     font-size: 12px;
-    font-family: inherit;
+    font-family: var(--mono);
     cursor: pointer;
     letter-spacing: 0.05em;
     transition: background 0.15s;
@@ -545,7 +576,7 @@
     background: var(--bg2); border: 1px solid var(--line);
     border-radius: 8px; padding: 20px; width: 480px; max-width: 90vw;
   }
-  .batch-modal h3 { font-size: 13px; margin-bottom: 8px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
+  .batch-modal h3 { font-family: var(--mono); font-size: 13px; margin-bottom: 8px; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; }
   .batch-modal p { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
   .batch-modal textarea {
     width: 100%; height: 160px; background: var(--bg3); border: 1px solid var(--line);
@@ -575,6 +606,61 @@
   /* Cards ease in as the grid renders instead of snapping */
   .ref-card, .history-card { animation: card-in 0.16s ease-out; }
   @keyframes card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Streamlined sidebar: friendlier default view, technical knobs
+     tucked behind an Advanced toggle so a first-time user only sees
+     Style / Describe It / Prompt / Negative / Generate. ── */
+  .param-hint {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .advanced-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 2px 0;
+    font-family: var(--mono);
+    transition: color 0.15s;
+  }
+  .advanced-toggle:hover { color: var(--cyan); }
+  .advanced-toggle .chevron { transition: transform 0.18s ease; font-size: 10px; }
+  .advanced-toggle.open .chevron { transform: rotate(90deg); }
+  .advanced-panel {
+    display: none;
+    margin-top: 10px;
+  }
+  /* Scrolls internally once it has more content than the window has room
+     for, instead of pushing Generate/Batch Queue below the visible sidebar
+     (the sidebar itself clips with overflow:hidden — see .sidebar). */
+  .advanced-panel.open {
+    display: block;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  /* Generic notify/confirm body text — reuses the EXISTING .modal-overlay/
+     .modal/.modal-actions system (see "Tag editor modal" above) rather than
+     a parallel one, so alert()/confirm() replacements match everything else */
+  .modal-msg {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    margin-bottom: 14px;
+  }
 
 </style>
 </head>
@@ -606,52 +692,103 @@
     <div class="sidebar">
 
       <div class="sidebar-section">
-        <div class="sidebar-label">Checkpoint</div>
-        <select id="checkpointSel"><option value="sd_xl_base_1.0.safetensors">sd_xl_base_1.0</option></select>
-        <div class="sidebar-label" style="margin-top:8px">LoRA <span style="color:var(--muted);font-size:10px">(optional)</span></div>
-        <select id="loraSel"><option value="">— none —</option></select>
-        <div class="param-row" id="loraStrengthRow" style="display:none;margin-top:6px">
-          <label>Strength</label>
-          <input type="range" id="loraStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('loraStrengthVal').textContent=this.value" />
-          <span id="loraStrengthVal">0.8</span>
-        </div>
+        <div class="sidebar-label">Style</div>
+        <select id="checkpointSel" onchange="onCheckpointChange()"><option value="">Loading checkpoints...</option></select>
       </div>
 
-      <div class="sidebar-section" style="flex:1;overflow-y:auto">
+      <div class="sidebar-section" style="flex:1;overflow-y:auto;min-height:0">
         <div class="sidebar-label">Describe It</div>
         <textarea id="describeInput" placeholder="Tell Vex what you want in plain English..." style="min-height:60px;margin-bottom:6px"></textarea>
         <button class="ask-vex-btn" id="askVexBtn" onclick="askVex()">⚡ Ask Vex</button>
 
         <div class="sidebar-label" style="margin-top:10px">Prompt</div>
         <textarea id="promptInput" placeholder="Describe what to generate..." style="min-height:80px;margin-bottom:8px"></textarea>
-        <div class="sidebar-label" style="margin-top:4px">Negative</div>
+        <div class="sidebar-label" style="margin-top:4px">Avoid <span class="param-hint">(optional)</span></div>
         <textarea id="negPrompt" style="min-height:50px">blurry, low quality, watermark, text, ugly</textarea>
       </div>
 
       <div class="sidebar-section">
-        <div class="sidebar-label">Parameters</div>
-        <div class="param-row">
-          <label>Steps</label>
-          <input type="range" id="stepsRange" min="10" max="60" value="30" oninput="document.getElementById('stepsVal').textContent=this.value" />
-          <span id="stepsVal">30</span>
-        </div>
-        <div class="param-row">
-          <label>CFG</label>
-          <input type="range" id="cfgRange" min="1" max="15" step="0.5" value="7" oninput="document.getElementById('cfgVal').textContent=this.value" />
-          <span id="cfgVal">7</span>
-        </div>
-        <div class="param-row">
-          <label>Width</label>
-          <input type="number" id="widthInput" value="1024" min="512" max="2048" step="64" />
-        </div>
-        <div class="param-row">
-          <label>Height</label>
-          <input type="number" id="heightInput" value="1024" min="512" max="2048" step="64" />
-        </div>
-        <div class="param-row" id="refStrengthRow" style="display:none;opacity:0.5">
-          <label>Ref</label>
-          <input type="range" id="refStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('refStrengthVal').textContent=this.value" />
-          <span id="refStrengthVal">0.8</span>
+        <button class="advanced-toggle" id="advancedToggle" onclick="toggleAdvanced()">
+          <span>Advanced</span>
+          <span class="chevron">▸</span>
+        </button>
+        <div class="advanced-panel" id="advancedPanel">
+          <div class="sidebar-label">LoRA <span class="param-hint">(optional style add-on)</span></div>
+          <select id="loraSel"><option value="">— none —</option></select>
+          <div class="param-row" id="loraStrengthRow" style="display:none;margin-top:6px">
+            <label title="How strongly the LoRA style is applied">Amount</label>
+            <input type="range" id="loraStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('loraStrengthVal').textContent=this.value" />
+            <span id="loraStrengthVal">0.8</span>
+          </div>
+
+          <div class="sidebar-label" style="margin-top:12px">Fine Tuning</div>
+          <div class="param-row">
+            <label title="Steps — more means finer detail, but slower">Detail</label>
+            <input type="range" id="stepsRange" min="10" max="60" value="30" oninput="document.getElementById('stepsVal').textContent=this.value" />
+            <span id="stepsVal">30</span>
+          </div>
+          <div class="param-row">
+            <label title="CFG — how closely the image follows your prompt">Focus</label>
+            <input type="range" id="cfgRange" min="1" max="15" step="0.5" value="7" oninput="document.getElementById('cfgVal').textContent=this.value" />
+            <span id="cfgVal">7</span>
+          </div>
+          <div class="param-row">
+            <label>Width</label>
+            <input type="number" id="widthInput" value="1024" min="512" max="2048" step="64" />
+          </div>
+          <div class="param-row">
+            <label>Height</label>
+            <input type="number" id="heightInput" value="1024" min="512" max="2048" step="64" />
+          </div>
+          <div class="param-row" id="refModeRow" style="display:none">
+            <label title="IP-Adapter nudges style/identity from a semantic summary of the reference — good for 'inspired by'. img2img starts from the reference's actual pixels and redraws it — good for 'stay close to this exact image'.">Ref Mode</label>
+            <select id="refModeSel" onchange="updateRefStrengthVisibility()" style="flex:1">
+              <option value="img2img" selected>img2img (stay close to source)</option>
+              <option value="ipadapter">IP-Adapter (style nudge)</option>
+            </select>
+          </div>
+          <div class="param-row" id="refStrengthRow" style="display:none;opacity:0.5">
+            <label>Ref</label>
+            <input type="range" id="refStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('refStrengthVal').textContent=this.value" />
+            <span id="refStrengthVal">0.8</span>
+          </div>
+          <div class="param-row" id="denoiseRow" style="display:none;opacity:0.5">
+            <label title="Lower = closer to the source reference. Higher = more freedom to diverge.">Denoise</label>
+            <input type="range" id="denoiseRange" min="0.1" max="0.9" step="0.05" value="0.4" oninput="document.getElementById('denoiseVal').textContent=this.value" />
+            <span id="denoiseVal">0.4</span>
+          </div>
+          <div id="analyzeRefRow" style="display:none;margin-top:6px">
+            <button class="ask-vex-btn" id="analyzeRefBtn" onclick="analyzeReference()" style="font-size:11px;padding:6px" title="Have Vax's vision model look at the reference and describe what it sees, so you can pull the specific details into your prompt">👁 Analyze Reference</button>
+            <div id="refAnalysisBox" style="display:none;margin-top:6px">
+              <textarea id="refAnalysisText" readonly style="width:100%;height:70px;background:var(--bg3);border:1px solid var(--line);color:var(--text);border-radius:4px;padding:6px;font-size:11px;font-family:inherit;resize:none;outline:none"></textarea>
+              <button class="toolbar-btn" onclick="addRefAnalysisToPrompt()" style="margin-top:4px;font-size:11px;padding:4px 10px">+ Add to Prompt</button>
+            </div>
+          </div>
+
+          <div class="sidebar-label" style="margin-top:12px">Composition <span class="param-hint">(optional, pose/layout via ControlNet)</span></div>
+          <select id="controlnetSel"><option value="">— none installed —</option></select>
+          <div class="param-hint" style="margin-top:4px">Mark a Library image with ◱ to lock its edges/pose.</div>
+          <div class="param-row" id="controlStrengthRow" style="display:none;opacity:0.5;margin-top:6px">
+            <label title="How strongly the picked image's composition/pose is enforced">Amount</label>
+            <input type="range" id="controlStrengthRange" min="0.1" max="1.5" step="0.05" value="0.8" oninput="document.getElementById('controlStrengthVal').textContent=this.value" />
+            <span id="controlStrengthVal">0.8</span>
+          </div>
+
+          <div class="sidebar-label" style="margin-top:12px">Reproducibility <span class="param-hint">(optional)</span></div>
+          <div class="param-row">
+            <label title="Two-pass refinement for sharper detail — noticeably slower">Hi-Res</label>
+            <input type="checkbox" id="hiresFixChk" />
+            <span class="param-hint">sharper, slower</span>
+          </div>
+          <div class="param-row">
+            <label title="Same seed + same settings = same image. Lock it to iterate on a composition you like without it changing underneath you.">Seed</label>
+            <input type="number" id="seedInput" placeholder="random" />
+          </div>
+          <div class="param-row">
+            <label title="Reuse the seed above instead of rolling a new one each time">Lock</label>
+            <input type="checkbox" id="seedLockChk" />
+            <span class="param-hint" id="seedHint"></span>
+          </div>
         </div>
       </div>
 
@@ -701,15 +838,27 @@
         </div>
         <div class="output-toolbar">
           <button class="toolbar-btn" onclick="window.vax.openOutputFolder()">Open Output Folder</button>
-          <button class="toolbar-btn" id="saveToLibBtn" onclick="saveOutputToLibrary()" style="display:none;border-color:#bf00ff;color:#bf00ff">+ Library</button>
+          <button class="toolbar-btn" id="saveToLibBtn" onclick="saveOutputToLibrary()" style="display:none;border-color:var(--accent2);color:var(--accent2)">+ Library</button>
           <button class="toolbar-btn" id="copyPromptBtn" onclick="copyLastPrompt()" style="display:none">Copy Prompt</button>
           <button class="toolbar-btn" id="describeBtn" onclick="describeOutput()" style="display:none">Describe for AI</button>
           <button class="toolbar-btn" id="sendToVexBtn" onclick="sendImageToVex()" style="display:none;border-color:var(--cyan);color:var(--cyan)">⚡ Send to Vex</button>
+          <button class="toolbar-btn" id="critiqueBtn" onclick="critiqueOutput()" style="display:none;border-color:var(--accent2);color:var(--accent2)">🔍 Critique</button>
         </div>
         <div id="descriptionBox" style="display:none;padding:10px 16px;border-top:1px solid var(--line);flex-shrink:0">
           <div style="font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:0.08em;text-transform:uppercase">Image Description</div>
           <textarea id="descriptionText" readonly style="width:100%;height:80px;background:var(--bg3);border:1px solid var(--line);color:var(--text);border-radius:4px;padding:8px;font-size:12px;font-family:inherit;resize:none;outline:none"></textarea>
           <button class="toolbar-btn" onclick="copyDescription(this)" style="margin-top:6px">Copy</button>
+        </div>
+        <div id="critiqueBox" style="display:none;padding:10px 16px;border-top:1px solid var(--line);flex-shrink:0">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:0.08em;text-transform:uppercase">Vision Critique</div>
+          <div id="critiqueSummary" style="font-size:12px;color:var(--text);margin-bottom:8px"></div>
+          <div id="critiqueDetails" style="font-size:12px;color:var(--text);line-height:1.6"></div>
+          <button class="toolbar-btn" id="refineBtn" onclick="refineOutputWithVex()" style="margin-top:8px;border-color:var(--cyan);color:var(--cyan)">Ask Vex to Refine</button>
+        </div>
+        <div id="refineBox" style="display:none;padding:10px 16px;border-top:1px solid var(--line);flex-shrink:0">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:0.08em;text-transform:uppercase">Refined Prompt (edit freely — nothing sent or generated yet)</div>
+          <textarea id="refinedPromptText" style="width:100%;height:100px;background:var(--bg3);border:1px solid var(--line);color:var(--text);border-radius:4px;padding:8px;font-size:12px;font-family:inherit;resize:vertical;outline:none"></textarea>
+          <button class="toolbar-btn" onclick="useRefinedPrompt()" style="margin-top:6px;border-color:var(--green);color:var(--green)">Use This Prompt</button>
         </div>
       </div>
 
@@ -762,9 +911,17 @@
 </div>
 
 <script>
+// Escape dynamic values before they touch innerHTML. Covers data from ComfyUI
+// (checkpoint/LoRA names), user tags, and prompts (incl. any pushed in via the bridge).
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
+}
+
 // ── State ──────────────────────────────────────────────
 let library = []
 let selectedIds = new Set()
+let controlImageId = null
 let editingRefId = null
 let generationHistory = []
 
@@ -775,19 +932,55 @@ window.addEventListener('DOMContentLoaded', async () => {
   await loadLibrary()
   await loadCheckpoints()
   await loadLoras()
+  await loadControlnets()
   setInterval(checkComfy, 15000)
 
-  // Listen for prompts pushed from Vex
-  window.vax.onVexPrompt(({ prompt, negative }) => {
+  // Listen for prompts pushed from Vex (free-text via /prompt, or structured via
+  // /structured — the latter also carries a token estimate + any warnings).
+  window.vax.onVexPrompt(({ prompt, negative, tokenEstimate, warnings, structured }) => {
     if (prompt) document.getElementById('promptInput').value = prompt
     if (negative) document.getElementById('negPrompt').value = negative
     // Flash the prompt box so Wayne knows it landed
     const box = document.getElementById('promptInput')
     box.style.borderColor = 'var(--cyan)'
     setTimeout(() => box.style.borderColor = '', 1500)
+    // Surface structured-pipeline feedback without blocking the flow.
+    if (structured) {
+      const bits = []
+      if (typeof tokenEstimate === 'number') bits.push(`~${tokenEstimate} tokens`)
+      if (Array.isArray(warnings) && warnings.length) bits.push(...warnings)
+      if (bits.length) console.warn('[Vex→Vax structured]', bits.join(' · '))
+      if (typeof showToast === 'function') {
+        showToast(`Structured prompt from Vex${typeof tokenEstimate === 'number' ? ` · ~${tokenEstimate} tok` : ''}`)
+      }
+    }
     switchTab('Library')
   })
 })
+
+// ── Toast ──────────────────────────────────────────────
+// Minimal, self-contained, dependency-free. Bottom-right, cyan, auto-fades.
+let _toastTimer = null
+function showToast(msg, ms = 3500) {
+  let el = document.getElementById('vaxToast')
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'vaxToast'
+    el.style.cssText = [
+      'position:fixed', 'right:20px', 'bottom:20px', 'z-index:9999',
+      'max-width:340px', 'padding:10px 14px', 'border-radius:8px',
+      'background:rgba(10,10,10,0.95)', 'border:1px solid var(--cyan,#00e5ff)',
+      'color:var(--cyan,#00e5ff)', 'font:12px/1.4 ui-monospace,Consolas,monospace',
+      'box-shadow:0 4px 18px rgba(0,0,0,0.5)', 'opacity:0',
+      'transition:opacity .25s ease', 'pointer-events:none', 'white-space:pre-wrap'
+    ].join(';')
+    document.body.appendChild(el)
+  }
+  el.textContent = '⚡ ' + msg
+  requestAnimationFrame(() => { el.style.opacity = '1' })
+  clearTimeout(_toastTimer)
+  _toastTimer = setTimeout(() => { el.style.opacity = '0' }, ms)
+}
 
 // ── ComfyUI status ─────────────────────────────────────
 let comfyWasOnline = false
@@ -802,6 +995,7 @@ async function checkComfy() {
       // just came online — refresh model lists
       await loadCheckpoints()
       await loadLoras()
+      await loadControlnets()
     }
     comfyWasOnline = true
   } else {
@@ -821,12 +1015,60 @@ function toggleSidebar() {
   document.getElementById('sidebarToggle').style.borderColor = sidebarOpen ? '' : 'var(--cyan)'
 }
 
+function toggleAdvanced() {
+  const panel = document.getElementById('advancedPanel')
+  const btn = document.getElementById('advancedToggle')
+  const open = panel.classList.toggle('open')
+  btn.classList.toggle('open', open)
+}
+
+// Suggests good starting Detail/Focus (Steps/CFG) values for the picked
+// checkpoint — a one-time nudge on selection, not a re-applied lock. Once
+// you drag the sliders yourself, that value is what gets sent, full stop.
+function onCheckpointChange() {
+  const ckptLower = (document.getElementById('checkpointSel').value || '').toLowerCase()
+  const isFast = ckptLower.includes('lightning') || ckptLower.includes('hyper') || ckptLower.includes('turbo')
+  const stepsRange = document.getElementById('stepsRange')
+  const cfgRange = document.getElementById('cfgRange')
+  stepsRange.value = isFast ? 8 : 30
+  cfgRange.value = isFast ? 2 : 7
+  document.getElementById('stepsVal').textContent = stepsRange.value
+  document.getElementById('cfgVal').textContent = cfgRange.value
+}
+
+// Turns a raw model filename ("dreamshaperXL_lightningDPMSDE.safetensors")
+// into something readable ("Dreamshaperxl Lightningdpmsde") for the dropdown
+// label, while the <option> value stays the real filename underneath.
+function prettyModelName(filename) {
+  return filename
+    .replace(/\.(safetensors|ckpt|pt|bin)$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, c => c.toUpperCase())
+    .trim()
+}
+
 // ── Checkpoints ────────────────────────────────────────
 async function loadCheckpoints() {
   const ckpts = await window.vax.listCheckpoints()
   const sel = document.getElementById('checkpointSel')
+  // Rebuilding innerHTML resets the selection — if the user already picked a
+  // checkpoint (e.g. Nova) and this reload fires again later (reconnect
+  // handler below), don't silently discard that pick back to whatever's
+  // first in the list.
+  const previousValue = sel.value
   if (ckpts.length > 0) {
-    sel.innerHTML = ckpts.map(c => `<option value="${c}">${c}</option>`).join('')
+    const options = ckpts.map(c => `<option value="${escapeHtml(c)}" title="${escapeHtml(c)}">${escapeHtml(prettyModelName(c))}</option>`).join('')
+    if (ckpts.includes(previousValue)) {
+      sel.innerHTML = options
+      sel.value = previousValue
+    } else {
+      // No valid prior selection (fresh load/reload) — force an explicit
+      // pick instead of silently defaulting to whatever's first, which
+      // skips the Lightning steps/cfg auto-tune (only fires on 'change')
+      // and can generate with the wrong style entirely unnoticed.
+      sel.innerHTML = `<option value="">Select checkpoint...</option>` + options
+      sel.value = ''
+    }
   }
 }
 
@@ -836,10 +1078,24 @@ async function loadLoras() {
   const sel = document.getElementById('loraSel')
   sel.innerHTML = '<option value="">— none —</option>'
   if (loras.length > 0) {
-    sel.innerHTML += loras.map(l => `<option value="${l}">${l}</option>`).join('')
+    sel.innerHTML += loras.map(l => `<option value="${escapeHtml(l)}" title="${escapeHtml(l)}">${escapeHtml(prettyModelName(l))}</option>`).join('')
   }
   sel.onchange = () => {
     document.getElementById('loraStrengthRow').style.display = sel.value ? 'flex' : 'none'
+  }
+}
+
+// ── ControlNet models ──────────────────────────────────
+async function loadControlnets() {
+  const nets = await window.vax.listControlnets()
+  const sel = document.getElementById('controlnetSel')
+  if (!sel) return
+  if (nets.length > 0) {
+    sel.innerHTML = nets.map(n => `<option value="${escapeHtml(n)}" title="${escapeHtml(n)}">${escapeHtml(prettyModelName(n))}</option>`).join('')
+    sel.disabled = false
+  } else {
+    sel.innerHTML = '<option value="">— none installed —</option>'
+    sel.disabled = true
   }
 }
 
@@ -867,7 +1123,11 @@ function renderLibrary() {
   const grid = document.getElementById('libraryGrid')
   const filter = document.getElementById('tagFilter').value.trim().toLowerCase()
   const filtered = filter
-    ? library.filter(r => r.tags.some(t => t.toLowerCase().includes(filter)) || r.name.toLowerCase().includes(filter))
+    ? library.filter(r =>
+        r.tags.some(t => t.toLowerCase().includes(filter)) ||
+        r.name.toLowerCase().includes(filter) ||
+        (r.description || '').toLowerCase().includes(filter)
+      )
     : library
 
   if (filtered.length === 0) {
@@ -881,12 +1141,13 @@ function renderLibrary() {
          onclick="toggleSelect('${ref.id}')"
          ondblclick="openTagModal('${ref.id}')">
       <div class="card-thumb">
-        <img src="${ref.dataUrl}" alt="${ref.name}" />
+        <img src="${ref.dataUrl}" alt="${escapeHtml(ref.name)}" />
+        <div class="card-comp ${controlImageId === ref.id ? 'active' : ''}" onclick="event.stopPropagation(); toggleControlImage('${ref.id}')" title="Use as composition/pose reference (ControlNet)">◱</div>
         <div class="card-expand" onclick="event.stopPropagation(); openLightbox('${ref.id}')" title="View full size">⤢</div>
       </div>
       <div class="ref-card-info">
-        <div class="ref-card-name">${selectedIds.has(ref.id) ? '<span style="color:var(--cyan);font-size:10px">✓ REF</span> ' : ''}${ref.name}</div>
-        <div class="ref-card-tags">${ref.tags.map(t => `<span class="tag-chip">${t}</span>`).join('')}</div>
+        <div class="ref-card-name">${selectedIds.has(ref.id) ? '<span style="color:var(--cyan);font-size:10px">✓ REF</span> ' : ''}${controlImageId === ref.id ? '<span style="color:var(--accent2);font-size:10px">◱ COMP</span> ' : ''}${escapeHtml(ref.name)}</div>
+        <div class="ref-card-tags">${(ref.tags || []).map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>
       </div>
       <div class="ref-card-sel">✓</div>
     </div>
@@ -908,9 +1169,19 @@ function clearSelection() {
   updateRefStrengthVisibility()
 }
 
-function updateRefStrengthVisibility() {
-  const row = document.getElementById('refStrengthRow')
-  if (selectedIds.size > 0) {
+// Separate from the style-reference selection above — ControlNet takes a
+// single image and constrains layout/pose rather than "what does it look
+// like", so it's a one-at-a-time pick rather than the multi-select Set.
+function toggleControlImage(id) {
+  controlImageId = (controlImageId === id) ? null : id
+  renderLibrary()
+  updateControlNetVisibility()
+}
+
+function updateControlNetVisibility() {
+  const row = document.getElementById('controlStrengthRow')
+  if (!row) return
+  if (controlImageId) {
     row.style.display = 'flex'
     row.style.opacity = '1'
   } else {
@@ -918,8 +1189,130 @@ function updateRefStrengthVisibility() {
   }
 }
 
+function updateRefStrengthVisibility() {
+  const modeRow = document.getElementById('refModeRow')
+  const row = document.getElementById('refStrengthRow')
+  const denoiseRow = document.getElementById('denoiseRow')
+  const analyzeRow = document.getElementById('analyzeRefRow')
+  const mode = document.getElementById('refModeSel').value
+  if (selectedIds.size > 0) {
+    modeRow.style.display = 'flex'
+    if (mode === 'img2img') {
+      row.style.display = 'none'
+      denoiseRow.style.display = 'flex'
+      denoiseRow.style.opacity = '1'
+    } else {
+      row.style.display = 'flex'
+      row.style.opacity = '1'
+      denoiseRow.style.display = 'none'
+    }
+    analyzeRow.style.display = 'block'
+  } else {
+    modeRow.style.display = 'none'
+    row.style.display = 'none'
+    denoiseRow.style.display = 'none'
+    analyzeRow.style.display = 'none'
+    document.getElementById('refAnalysisBox').style.display = 'none'
+  }
+}
+
+// Has Moondream (already wired for the "Describe for AI" output button)
+// look at the currently selected reference image instead, so the actual
+// text prompt can echo back specific details the IPAdapter is only
+// conveying visually — the two signals reinforcing the same target instead
+// of the prompt possibly working against what the reference shows.
+async function analyzeReference() {
+  const firstId = Array.from(selectedIds)[0]
+  const ref = firstId ? library.find(r => r.id === firstId) : null
+  if (!ref) return
+
+  const btn = document.getElementById('analyzeRefBtn')
+  btn.textContent = 'Looking...'
+  btn.disabled = true
+
+  const r = await window.vax.describeImage({ dataUrl: ref.dataUrl })
+
+  btn.textContent = '👁 Analyze Reference'
+  btn.disabled = false
+
+  if (r.success) {
+    document.getElementById('refAnalysisBox').style.display = 'block'
+    document.getElementById('refAnalysisText').value = r.description
+    // Auto-adding unconditionally (previous version of this fix) silently
+    // blended the analysis into — or fully replaced — whatever prompt was
+    // already there with no warning, which actually lost a real hand-written
+    // prompt in practice. Only auto-fill when the box is genuinely empty;
+    // otherwise require the explicit "+ Add to Prompt" click so existing
+    // prompt text is never silently touched.
+    if (!document.getElementById('promptInput').value.trim()) addRefAnalysisToPrompt()
+  } else {
+    await vaxNotify('Analysis failed: ' + r.error, 'Analysis Failed')
+  }
+}
+
+function addRefAnalysisToPrompt() {
+  const analysis = document.getElementById('refAnalysisText').value.trim()
+  if (!analysis) return
+  const promptField = document.getElementById('promptInput')
+  promptField.value = promptField.value.trim()
+    ? promptField.value.trim() + '\n\n' + analysis
+    : analysis
+}
+
 function updateSelCount() {
   document.getElementById('selCount').textContent = selectedIds.size
+}
+
+// ── Auto-tagging (background) ───────────────────────────
+// Same stopword-filter extraction proven in the one-off library cleanup —
+// ported here so new imports/generations get tagged automatically instead
+// of building the same untagged haystack right back up.
+const TAG_STOPWORDS = new Set(`the a an is are was were be been being of in on at to for with and or but
+this that these those it its his her their there here as by from into onto over under
+image depicts shows features appears scene background foreground standing surrounded creating
+create creates behind front side center centre against amid within around throughout
+which who whom whose what where when while has have had can could would should will
+also very quite rather just only more most such than then so
+person figure depicting illustration artwork picture photo photograph view shot
+adding capturing adorned iconic casts atmosphere backdrop bright action below above both
+overall giving gives sense feel look looks looking making makes made appear appearing
+seems seemingly likely possibly perhaps something someone anyone everything nothing
+along together each other another same different various several many much some any
+each part parts whole entire full complete rest remain remains overall
+being visible seen shown showing displayed displaying depicted portrayed
+element elements aspect aspects detail details style styled artistic composition
+setting scenario environment surroundings vibe mood tone effect effects seemingly`.split(/\s+/))
+
+function extractTagsFromDescription(desc, max = 8) {
+  const words = desc
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 3 && !TAG_STOPWORDS.has(w))
+  const freq = {}
+  for (const w of words) freq[w] = (freq[w] || 0) + 1
+  return Object.entries(freq)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([w]) => w)
+}
+
+// Fire-and-forget: describes + tags each ref sequentially in the background
+// (Ollama runs one request at a time locally anyway) and refreshes the
+// library view once done so the new tags show up without a manual reload.
+async function autoTagRefsInBackground(refs) {
+  for (const ref of refs) {
+    try {
+      const r = await window.vax.describeImage({ dataUrl: ref.dataUrl })
+      if (r.success && r.description) {
+        const tags = extractTagsFromDescription(r.description)
+        await window.vax.saveRefAnalysis({ id: ref.id, tags, description: r.description })
+      }
+    } catch (e) { /* best-effort — a failed auto-tag shouldn't interrupt anything */ }
+  }
+  if (document.querySelector('.tab.active') && document.querySelector('.tab.active').textContent.includes('Library')) {
+    loadLibrary()
+  }
 }
 
 // ── Import ─────────────────────────────────────────────
@@ -927,11 +1320,14 @@ async function importImages() {
   const paths = await window.vax.pickImages()
   if (!paths.length) return
   setProgress(true)
+  const newRefs = []
   for (const p of paths) {
-    await window.vax.importImage({ srcPath: p, tags: [], name: '' })
+    const res = await window.vax.importImage({ srcPath: p, tags: [], name: '' })
+    if (res && res.success) newRefs.push(res.ref)
   }
   await loadLibrary()
   setProgress(false)
+  autoTagRefsInBackground(newRefs)
 }
 
 async function handleDrop(event) {
@@ -941,16 +1337,18 @@ async function handleDrop(event) {
   if (!files.length) return
   setProgress(true)
   let imported = 0
+  const newRefs = []
   for (const file of files) {
     // Electron 32+ removed File.path — resolve the real path via webUtils
     const srcPath = window.vax.getPathForFile(file)
     if (!srcPath) continue
     const res = await window.vax.importImage({ srcPath, tags: [], name: file.name.replace(/\.[^.]+$/, '') })
-    if (res && res.success) imported++
+    if (res && res.success) { imported++; newRefs.push(res.ref) }
   }
   await loadLibrary()
   setProgress(false)
-  if (imported === 0) alert('Could not import those files — try the + Import button instead.')
+  if (imported === 0) await vaxNotify('Could not import those files — try the + Import button instead.', 'Import Failed')
+  autoTagRefsInBackground(newRefs)
 }
 
 // ── Lightbox ───────────────────────────────────────────
@@ -1050,7 +1448,7 @@ async function askVex() {
     document.getElementById('promptInput').value = r.prompt
     if (r.negative) document.getElementById('negPrompt').value = r.negative
   } else {
-    alert('Vex error: ' + r.error)
+    await vaxNotify('Vex error: ' + r.error, 'Vex Error')
   }
 }
 
@@ -1058,6 +1456,14 @@ async function askVex() {
 let generating = false
 async function generate() {
   if (generating) return
+  if (!document.getElementById('checkpointSel').value) {
+    await vaxNotify('No checkpoint selected — pick one from Style first.', 'Generate')
+    return
+  }
+  if (!document.getElementById('promptInput').value.trim()) {
+    await vaxNotify('Prompt is empty — nothing to generate from.', 'Generate')
+    return
+  }
   generating = true
   const btn = document.getElementById('genBtn')
   btn.disabled = true
@@ -1085,10 +1491,27 @@ async function generate() {
       loraName:     document.getElementById('loraSel').value || null,
       loraStrength: parseFloat(document.getElementById('loraStrengthRange').value),
       refStrength:  parseFloat(document.getElementById('refStrengthRange').value),
-      refImages:   Array.from(selectedIds).map(id => {
-        const ref = library.find(r => r.id === id)
-        return ref ? ref.dataUrl : null
-      }).filter(Boolean)
+      // img2img only takes one source image (it's encoding actual pixels,
+      // not a batch of style summaries) — if that mode's picked, use just
+      // the first selected library image and skip the IPAdapter path
+      // entirely rather than sending both.
+      refImages: (selectedIds.size > 0 && document.getElementById('refModeSel').value === 'img2img')
+        ? []
+        : Array.from(selectedIds).map(id => {
+            const ref = library.find(r => r.id === id)
+            return ref ? ref.dataUrl : null
+          }).filter(Boolean),
+      img2imgSource: (selectedIds.size > 0 && document.getElementById('refModeSel').value === 'img2img')
+        ? (library.find(r => r.id === Array.from(selectedIds)[0])?.dataUrl || null)
+        : null,
+      denoise: parseFloat(document.getElementById('denoiseRange').value),
+      controlImage:    controlImageId ? (library.find(r => r.id === controlImageId)?.dataUrl || null) : null,
+      controlNetName:  document.getElementById('controlnetSel').value || null,
+      controlStrength: parseFloat(document.getElementById('controlStrengthRange').value),
+      hiresFix: document.getElementById('hiresFixChk').checked,
+      seed: document.getElementById('seedLockChk').checked
+        ? (parseInt(document.getElementById('seedInput').value) || null)
+        : null
     }
 
     lastUsedPrompt = params.prompt
@@ -1103,20 +1526,27 @@ async function generate() {
       img.style.display = 'block'
       placeholder.style.display = 'none'
       lastOutputDataUrl = r.dataUrl
+      if (r.seed !== undefined && r.seed !== null) {
+        document.getElementById('seedInput').value = r.seed
+        document.getElementById('seedHint').textContent = 'used ' + r.seed
+      }
       document.getElementById('saveToLibBtn').style.display = 'inline-block'
       document.getElementById('copyPromptBtn').style.display = 'inline-block'
       document.getElementById('describeBtn').style.display = 'inline-block'
       document.getElementById('sendToVexBtn').style.display = 'inline-block'
+      document.getElementById('critiqueBtn').style.display = 'inline-block'
       document.getElementById('descriptionBox').style.display = 'none'
       document.getElementById('descriptionText').value = ''
+      document.getElementById('critiqueBox').style.display = 'none'
+      document.getElementById('refineBox').style.display = 'none'
       pushToHistory({ dataUrl: r.dataUrl, prompt: params.prompt, negative: params.negPrompt, checkpoint: params.checkpoint })
       switchTab('Output')
     } else {
-      alert('Generation failed: ' + r.error)
+      await vaxNotify('Generation failed: ' + r.error, 'Generation Failed')
     }
   } catch(e) {
     resetUI()
-    alert('Unexpected error: ' + e.message)
+    await vaxNotify('Unexpected error: ' + e.message, 'Error')
   }
 }
 
@@ -1140,7 +1570,7 @@ async function describeOutput() {
     document.getElementById('descriptionBox').style.display = 'block'
     document.getElementById('descriptionText').value = r.description
   } else {
-    alert('Description failed: ' + r.error)
+    await vaxNotify('Description failed: ' + r.error, 'Description Failed')
   }
 }
 
@@ -1171,10 +1601,11 @@ async function saveOutputToLibrary() {
     if (document.querySelector('.tab.active') && document.querySelector('.tab.active').textContent.includes('Library')) {
       loadLibrary()
     }
+    autoTagRefsInBackground([{ id: result.id, dataUrl: lastOutputDataUrl }])
     setTimeout(() => {
       btn.textContent = '+ Library'
-      btn.style.borderColor = '#bf00ff'
-      btn.style.color = '#bf00ff'
+      btn.style.borderColor = 'var(--accent2)'
+      btn.style.color = 'var(--accent2)'
     }, 2000)
   } else {
     btn.textContent = '✗ Failed'
@@ -1199,7 +1630,7 @@ async function sendImageToVex() {
   const btn = document.getElementById('sendToVexBtn')
   btn.textContent = '...'
   btn.disabled = true
-  const result = await window.vax.sendToVex({ dataUrl: lastOutputDataUrl })
+  const result = await window.vax.sendToVex({ dataUrl: lastOutputDataUrl, prompt: lastUsedPrompt })
   btn.disabled = false
   if (result && result.ok) {
     btn.textContent = '✓ sent'
@@ -1208,6 +1639,78 @@ async function sendImageToVex() {
     btn.textContent = '✗ Vex not running'
     setTimeout(() => { btn.textContent = '⚡ Send to Vex' }, 2000)
   }
+}
+
+// ── Vision critique + Vex refine (Stage 4/5 — critique+suggest only, never
+// auto-generates or auto-sends; you review everything before it's used) ──
+let lastCritique = null
+
+async function critiqueOutput() {
+  if (!lastOutputDataUrl || !lastUsedPrompt) return
+  const btn = document.getElementById('critiqueBtn')
+  btn.textContent = 'Analysing... (~30-60s)'
+  btn.disabled = true
+  document.getElementById('refineBox').style.display = 'none'
+
+  const r = await window.vax.critiqueGeneration({ dataUrl: lastOutputDataUrl, originalPrompt: lastUsedPrompt })
+
+  btn.textContent = '🔍 Critique'
+  btn.disabled = false
+
+  if (!r.success) {
+    await vaxNotify('Critique failed: ' + r.error, 'Critique Failed')
+    return
+  }
+
+  lastCritique = r.critique
+  const c = r.critique
+  document.getElementById('critiqueBox').style.display = 'block'
+  document.getElementById('critiqueSummary').textContent = c.summary || ''
+
+  const parts = []
+  if (c.missing_or_wrong_elements && c.missing_or_wrong_elements.length) {
+    parts.push('<div style="color:var(--red,#ff4444);margin-bottom:4px">Missing / wrong:</div>')
+    parts.push('<ul style="margin:0 0 8px 18px;padding:0">' +
+      c.missing_or_wrong_elements.map(m => `<li>${escapeHtml(m.element)} — ${escapeHtml(m.issue)}</li>`).join('') +
+      '</ul>')
+  }
+  if (c.unexpected_elements && c.unexpected_elements.length) {
+    parts.push('<div style="color:#ffaa00;margin-bottom:4px">Unexpected:</div>')
+    parts.push('<ul style="margin:0 0 8px 18px;padding:0">' +
+      c.unexpected_elements.map(u => `<li>${escapeHtml(u)}</li>`).join('') +
+      '</ul>')
+  }
+  if (c.confirmed_elements && c.confirmed_elements.length) {
+    parts.push(`<div style="color:var(--green);font-size:11px">${c.confirmed_elements.length} elements confirmed present</div>`)
+  }
+  document.getElementById('critiqueDetails').innerHTML = parts.join('')
+}
+
+async function refineOutputWithVex() {
+  if (!lastCritique || !lastUsedPrompt) return
+  const btn = document.getElementById('refineBtn')
+  btn.textContent = 'Asking Vex...'
+  btn.disabled = true
+
+  const r = await window.vax.refineWithVex({ originalPrompt: lastUsedPrompt, critique: lastCritique })
+
+  btn.textContent = 'Ask Vex to Refine'
+  btn.disabled = false
+
+  if (!r.ok) {
+    await vaxNotify('Refine failed: ' + (r.error || 'unknown error'), 'Refine Failed')
+    return
+  }
+
+  document.getElementById('refineBox').style.display = 'block'
+  document.getElementById('refinedPromptText').value = r.refinedPrompt
+}
+
+function useRefinedPrompt() {
+  const text = document.getElementById('refinedPromptText').value
+  if (!text.trim()) return
+  document.getElementById('promptInput').value = text
+  switchTab('Generate')
 }
 
 // ── Generation History (disk-backed) ───────────────────
@@ -1267,8 +1770,8 @@ function renderHistory() {
         <button class="history-action-btn" style="border-color:var(--red);color:var(--red)" onclick="historyDelete('${h.id}')">Delete</button>
       </div>
       <div class="history-card-info">
-        <div class="history-card-time">${formatHistoryTime(h.timestamp)} · ${h.checkpoint ? h.checkpoint.replace('.safetensors','') : ''}</div>
-        <div class="history-card-prompt">${(h.prompt || '(no prompt)').replace(/</g,'&lt;')}</div>
+        <div class="history-card-time">${escapeHtml(formatHistoryTime(h.timestamp))} · ${escapeHtml(h.checkpoint ? h.checkpoint.replace('.safetensors','') : '')}</div>
+        <div class="history-card-prompt">${escapeHtml(h.prompt || '(no prompt)')}</div>
       </div>
     </div>
   `).join('')
@@ -1296,6 +1799,10 @@ function historyToOutput(id) {
   document.getElementById('copyPromptBtn').style.display = 'inline-block'
   document.getElementById('describeBtn').style.display = 'inline-block'
   document.getElementById('sendToVexBtn').style.display = 'inline-block'
+  document.getElementById('critiqueBtn').style.display = 'inline-block'
+  document.getElementById('descriptionBox').style.display = 'none'
+  document.getElementById('critiqueBox').style.display = 'none'
+  document.getElementById('refineBox').style.display = 'none'
   switchTab('Output')
 }
 
@@ -1315,7 +1822,7 @@ async function historySaveToLib(id) {
 }
 
 async function clearHistory() {
-  if (!confirm('Clear all generation history?')) return
+  if (!(await vaxConfirm('Clear all generation history?', 'Clear History'))) return
   await window.vax.historyClear()
   generationHistory = []
   updateHistoryCount()
@@ -1347,6 +1854,10 @@ async function runBatch() {
     document.getElementById('batchProgress').textContent = 'Wait — a single generation is already running.'
     return
   }
+  if (!document.getElementById('checkpointSel').value) {
+    await vaxNotify('No checkpoint selected — pick one from Style first.', 'Batch Queue')
+    return
+  }
 
   batchRunning = true
   generating = true
@@ -1364,17 +1875,26 @@ async function runBatch() {
     loraName:     document.getElementById('loraSel').value || null,
     loraStrength: parseFloat(document.getElementById('loraStrengthRange').value),
     refStrength:  parseFloat(document.getElementById('refStrengthRange').value),
-    refImages:    Array.from(selectedIds).map(id => {
-      const ref = library.find(r => r.id === id)
-      return ref ? ref.dataUrl : null
-    }).filter(Boolean)
+    refImages: (selectedIds.size > 0 && document.getElementById('refModeSel').value === 'img2img')
+      ? []
+      : Array.from(selectedIds).map(id => {
+          const ref = library.find(r => r.id === id)
+          return ref ? ref.dataUrl : null
+        }).filter(Boolean),
+    img2imgSource: (selectedIds.size > 0 && document.getElementById('refModeSel').value === 'img2img')
+      ? (library.find(r => r.id === Array.from(selectedIds)[0])?.dataUrl || null)
+      : null,
+    denoise: parseFloat(document.getElementById('denoiseRange').value),
+    controlImage:    controlImageId ? (library.find(r => r.id === controlImageId)?.dataUrl || null) : null,
+    controlNetName:  document.getElementById('controlnetSel').value || null,
+    controlStrength: parseFloat(document.getElementById('controlStrengthRange').value)
   }
 
   setProgress(true)
   let done = 0
   for (const prompt of prompts) {
     document.getElementById('batchProgress').innerHTML =
-      `Generating <span>${done + 1}</span> of <span>${prompts.length}</span>: ${prompt.slice(0, 50)}...`
+      `Generating <span>${done + 1}</span> of <span>${prompts.length}</span>: ${escapeHtml(prompt.slice(0, 50))}...`
     const r = await window.vax.generateImage({ ...baseParams, prompt })
     if (r.success) {
       pushToHistory({ dataUrl: r.dataUrl, prompt, negative: baseParams.negPrompt, checkpoint: baseParams.checkpoint })
@@ -1400,6 +1920,7 @@ async function runBatch() {
   document.getElementById('saveToLibBtn').style.display = 'inline-block'
   document.getElementById('copyPromptBtn').style.display = 'inline-block'
   document.getElementById('sendToVexBtn').style.display = 'inline-block'
+  document.getElementById('critiqueBtn').style.display = 'inline-block'
 }
 
 // ── Progress ───────────────────────────────────────────
@@ -1408,6 +1929,47 @@ function setProgress(active) {
   if (active) fill.classList.add('indeterminate')
   else fill.classList.remove('indeterminate')
 }
+
+// ── Generic notify/confirm — styled replacement for alert()/confirm(),
+// reusing the existing .modal-overlay/.modal/.modal-actions system ──
+let _genericModalResolve = null
+
+function vaxNotify(message, title = 'Notice') {
+  return new Promise((resolve) => {
+    _genericModalResolve = resolve
+    document.getElementById('genericModalTitle').textContent = title
+    document.getElementById('genericModalMsg').textContent = message
+    document.getElementById('genericModalActions').innerHTML =
+      '<button class="primary" onclick="_closeGenericModal(true)">OK</button>'
+    document.getElementById('genericModal').classList.add('open')
+  })
+}
+
+function vaxConfirm(message, title = 'Confirm') {
+  return new Promise((resolve) => {
+    _genericModalResolve = resolve
+    document.getElementById('genericModalTitle').textContent = title
+    document.getElementById('genericModalMsg').textContent = message
+    document.getElementById('genericModalActions').innerHTML =
+      '<button onclick="_closeGenericModal(false)">Cancel</button>' +
+      '<button class="primary" onclick="_closeGenericModal(true)">Confirm</button>'
+    document.getElementById('genericModal').classList.add('open')
+  })
+}
+
+function _closeGenericModal(result) {
+  document.getElementById('genericModal').classList.remove('open')
+  if (_genericModalResolve) { _genericModalResolve(result); _genericModalResolve = null }
+}
 </script>
+
+<!-- Generic notify/confirm modal -->
+<div class="modal-overlay" id="genericModal">
+  <div class="modal">
+    <h3 id="genericModalTitle">Notice</h3>
+    <div class="modal-msg" id="genericModalMsg"></div>
+    <div class="modal-actions" id="genericModalActions"></div>
+  </div>
+</div>
 </body>
 </html>

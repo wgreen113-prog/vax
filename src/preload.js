@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('vax', {
   checkComfy:       () => ipcRenderer.invoke('check-comfy'),
   listCheckpoints:  () => ipcRenderer.invoke('list-checkpoints'),
   listLoras:        () => ipcRenderer.invoke('list-loras'),
+  listControlnets:  () => ipcRenderer.invoke('list-controlnets'),
   generateImage:    (params) => ipcRenderer.invoke('generate-image', params),
 
   // ollama
@@ -30,12 +31,15 @@ contextBridge.exposeInMainWorld('vax', {
   saveGeneratedToLibrary:  (data) => ipcRenderer.invoke('save-generated-to-library', data),
   listLibrary:             () => ipcRenderer.invoke('list-library'),
   updateRefTags:  (data) => ipcRenderer.invoke('update-ref-tags', data),
+  saveRefAnalysis: (data) => ipcRenderer.invoke('save-ref-analysis', data),
   deleteRef:      (id) => ipcRenderer.invoke('delete-ref', id),
   openOutputFolder: () => ipcRenderer.invoke('open-output-folder'),
 
   // vex bridge
   onVexPrompt: (cb) => ipcRenderer.on('vex-prompt', (_, data) => cb(data)),
   sendToVex:   (data) => ipcRenderer.invoke('send-to-vex', data),
+  critiqueGeneration: (data) => ipcRenderer.invoke('critique-generation', data),
+  refineWithVex:      (data) => ipcRenderer.invoke('refine-with-vex', data),
 
   // history (disk-backed)
   historyList:   () => ipcRenderer.invoke('history-list'),

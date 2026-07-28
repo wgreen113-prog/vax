@@ -94,6 +94,47 @@ Or use `start-vax.bat` on Windows (double-click — it launches from wherever yo
 
 ---
 
+## Vex bridge
+
+Vax listens on `127.0.0.1:47288` for prompts pushed from [Vex](https://github.com/wgreen113-prog/vex). The listener is loopback-only and guarded against CSRF (rejects any request carrying an `Origin` header) and DNS-rebinding (only its own `Host`). Two endpoints:
+
+### `POST /prompt` — free-text
+
+Quick path. Vex sends a ready-made prompt string:
+
+```json
+{ "prompt": "cyberpunk raven on a neon rooftop, rain", "negative": "blurry, low quality" }
+```
+
+### `POST /structured` — structured pipeline
+
+The repeatable path. Vex sends the **structured prompt object** (the Vex→Vax contract in `src/pipeline/schema.js`) and Vax does the work: it **validates** the object, then **translates** it into a concise, priority-ordered SDXL prompt — front-loading locked continuity traits so recurring characters (e.g. Project Reaper) stay consistent.
+
+- Only `identity.name` is required; every other section is optional.
+- Invalid objects are **rejected (HTTP 400)**, never silently generated — Vex should re-resolve and resend.
+
+Success response (also pushed into the prompt boxes in the UI):
+
+```json
+{
+  "ok": true,
+  "prompt": "Dark violet eyes, Reaver is always a curved black blade…",
+  "negative": "cartoonish, low detail, flat lighting",
+  "tokenEstimate": 261,
+  "warnings": ["Positive prompt is ~261 tokens — long for SDXL; consider trimming lower-priority sections."]
+}
+```
+
+Rejection response:
+
+```json
+{ "error": "invalid structured prompt", "errors": ["identity.name is required (what is the subject?)"], "warnings": [] }
+```
+
+The pipeline (`src/pipeline/`) is dependency-free and covered by `node test/test-pipeline.js`.
+
+---
+
 ## Data folder layout
 
 Everything Vax stores at runtime lives in `~/Vax/data/` (never committed to git):

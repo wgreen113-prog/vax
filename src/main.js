@@ -4,9 +4,13 @@ const fs = require('fs')
 const os = require('os')
 const http = require('http')
 const https = require('https')
+const crypto = require('crypto')
+const express = require('express')
+const { intakeStructured } = require('./pipeline/intake')
+const { analyzeGeneration } = require('./pipeline/vision-critique')
 
 const HOME = os.homedir()
-const VAX_DIR = path.join(HOME, 'Vax', 'data')
+const VAX_DIR = path.join(__dirname, '..', 'data')
 const LIBRARY_DIR = path.join(VAX_DIR, 'library')
 const OUTPUT_DIR = path.join(VAX_DIR, 'output')
 const CONFIG_PATH = path.join(VAX_DIR, 'config.json')
@@ -44,32 +48,139 @@ function saveConfig(cfg) {
 // ── Vex Bridge — listens for prompts from Vex ────────────
 const VAX_BRIDGE_PORT = 47288
 
+const BRIDGE_MAX_BODY = 64 * 1024   // 64 KB cap — guards against memory-DoS
+
+// Read a capped JSON body, then hand the parsed object to `onJson`. Replies 413
+// on oversize and 400 on malformed JSON itself, so handlers only deal with valid
+// objects. Shared by both bridge endpoints.
+function readJsonBody(req, res, onJson) {
+  let body = ''
+  let aborted = false
+  req.on('data', d => {
+    if (aborted) return
+    body += d
+    if (body.length > BRIDGE_MAX_BODY) {   // reject oversized payloads
+      aborted = true
+      res.writeHead(413); res.end()
+      req.destroy()
+    }
+  })
+  req.on('end', () => {
+    if (aborted) return
+    try { onJson(JSON.parse(body)) }
+    catch (e) { res.writeHead(400); res.end(JSON.stringify({ error: e.message })) }
+  })
+}
+
 function startBridge() {
   const server = http.createServer((req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
-    if (req.method === 'OPTIONS') { res.writeHead(200); res.end(); return }
+    // CSRF guard: the legit caller is Vex's main process (Node), which sends no
+    // Origin header. Any browser tab POSTing here WILL send one — reject those.
+    if (req.headers.origin) { res.writeHead(403); res.end(); return }
+
+    // DNS-rebinding guard: only accept our own loopback Host.
+    const host = (req.headers.host || '').split(':')[0]
+    if (host && host !== '127.0.0.1' && host !== 'localhost') { res.writeHead(403); res.end(); return }
+
+    // Free-text path (legacy / quick): Vex sends a ready-made prompt string.
     if (req.method === 'POST' && req.url === '/prompt') {
-      let body = ''
-      req.on('data', d => body += d)
-      req.on('end', () => {
-        try {
-          const { prompt, negative } = JSON.parse(body)
-          if (win) win.webContents.send('vex-prompt', { prompt, negative })
-          res.writeHead(200, { 'Content-Type': 'application/json' })
-          res.end(JSON.stringify({ ok: true }))
-        } catch(e) {
-          res.writeHead(400); res.end(JSON.stringify({ error: e.message }))
-        }
+      readJsonBody(req, res, (data) => {
+        const prompt   = typeof data.prompt === 'string' ? data.prompt.slice(0, 8000) : ''
+        const negative = typeof data.negative === 'string' ? data.negative.slice(0, 8000) : ''
+        if (!prompt) { res.writeHead(400); res.end(JSON.stringify({ error: 'prompt required' })); return }
+        if (win) win.webContents.send('vex-prompt', { prompt, negative })
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok: true }))
       })
+
+    // Structured path: Vex sends the schema object; Vax validates + translates it
+    // into a concise SDXL prompt. Invalid contracts are rejected, not generated.
+    } else if (req.method === 'POST' && req.url === '/structured') {
+      readJsonBody(req, res, (data) => {
+        const { status, payload } = intakeStructured(data)
+        if (status === 200 && win) {
+          win.webContents.send('vex-prompt', {
+            prompt: payload.prompt,
+            negative: payload.negative,
+            tokenEstimate: payload.tokenEstimate,
+            warnings: payload.warnings,
+            structured: true,
+          })
+        }
+        res.writeHead(status, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(payload))
+      })
+
+    // Preview path: validate + translate ONLY — no push to the UI, no generation.
+    // Lets Vex's review-loop show the real prompt before the user commits.
+    } else if (req.method === 'POST' && req.url === '/preview') {
+      readJsonBody(req, res, (data) => {
+        const { status, payload } = intakeStructured(data)
+        res.writeHead(status, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(payload))
+      })
+
     } else {
       res.writeHead(404); res.end()
     }
   })
   server.listen(VAX_BRIDGE_PORT, '127.0.0.1', () => {
-    console.log(`Vax bridge listening on port ${VAX_BRIDGE_PORT}`)
+    console.log(`Vax bridge listening on 127.0.0.1:${VAX_BRIDGE_PORT}`)
   })
   server.on('error', (e) => console.warn('Vax bridge error:', e.message))
+}
+
+// ── Mobile API — HTTP bridge for the VexVax-Mobile app ──────────────────
+// Separate from the Vex↔Vax bridge above (VAX_BRIDGE_PORT, 127.0.0.1-only,
+// its own CSRF/DNS-rebinding guards since the legit caller is Vex's own
+// process). This one is meant to be reached from a phone over Tailscale, so
+// it binds 0.0.0.0 and requires a bearer token — Tailscale gates WHO can
+// reach the port at all, the token is defense in depth on top of that.
+const MOBILE_API_PORT = 47301
+
+function ensureMobileToken() {
+  const cfg_ = loadConfig()
+  if (!cfg_.mobileToken) {
+    cfg_.mobileToken = crypto.randomBytes(24).toString('hex')
+    saveConfig(cfg_)
+  }
+  return cfg_.mobileToken
+}
+
+function startMobileApi() {
+  const mobileApp = express()
+  // Multiple IP-Adapter reference images as base64 data URLs in one request
+  // add up fast — 6 references at ~2-3MB each already blows past a 15mb cap.
+  mobileApp.use(express.json({ limit: '80mb' }))
+
+  mobileApp.use((req, res, next) => {
+    if (req.path === '/api/ping') return next() // unauthenticated health check
+    const token = ensureMobileToken()
+    if (req.headers.authorization !== `Bearer ${token}`) {
+      return res.status(401).json({ error: 'unauthorized' })
+    }
+    next()
+  })
+
+  mobileApp.get('/api/ping', (req, res) => res.json({ ok: true, app: 'vax' }))
+
+  mobileApp.get('/api/checkpoints', async (req, res) => res.json(await listCheckpoints()))
+  mobileApp.get('/api/loras', async (req, res) => res.json(await listLoras()))
+  mobileApp.get('/api/controlnets', async (req, res) => res.json(await listControlnets()))
+  mobileApp.get('/api/library', (req, res) => res.json(listLibrary()))
+
+  mobileApp.post('/api/generate', async (req, res) => {
+    try {
+      const result = await generateImage(req.body || {})
+      res.json(result)
+    } catch(e) {
+      res.status(500).json({ success: false, error: e.message })
+    }
+  })
+
+  mobileApp.listen(MOBILE_API_PORT, '0.0.0.0', () => {
+    console.log(`Vax mobile API listening on 0.0.0.0:${MOBILE_API_PORT}`)
+  })
 }
 
 // ── Window ──────────────────────────────────────────────
@@ -86,13 +197,27 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   })
   win.loadFile(path.join(__dirname, 'index.html'))
+
+  // Security: links/window.open go to the real browser; the window can't be
+  // navigated away from its own index.html.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) {
+      e.preventDefault()
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    }
+  })
 }
 
-app.whenReady().then(() => { createWindow(); startBridge() })
+app.whenReady().then(() => { createWindow(); startBridge(); startMobileApi() })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 
 // ── Window controls ──────────────────────────────────────
@@ -159,7 +284,7 @@ ipcMain.handle('save-generated-to-library', async (_, { dataUrl, prompt }) => {
 })
 
 // List all library items
-ipcMain.handle('list-library', () => {
+function listLibrary() {
   try {
     const files = fs.readdirSync(LIBRARY_DIR).filter(f => f.endsWith('.json'))
     const refs = []
@@ -176,7 +301,8 @@ ipcMain.handle('list-library', () => {
     }
     return refs.sort((a, b) => b.addedAt.localeCompare(a.addedAt))
   } catch(e) { return [] }
-})
+}
+ipcMain.handle('list-library', () => listLibrary())
 
 // Update tags on a library item
 ipcMain.handle('update-ref-tags', (_, { id, tags }) => {
@@ -184,6 +310,21 @@ ipcMain.handle('update-ref-tags', (_, { id, tags }) => {
     const metaPath = path.join(LIBRARY_DIR, `${id}.json`)
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
     meta.tags = tags
+    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
+    return { success: true }
+  } catch(e) { return { success: false, error: e.message } }
+})
+
+// Merges auto-generated tags + description into an existing library entry.
+// Separate from update-ref-tags (which REPLACES tags — the manual tag-edit
+// modal's contract) since this is additive: used by the auto-tag-on-import/
+// save background flow, which should never clobber tags the user typed in.
+ipcMain.handle('save-ref-analysis', (_, { id, tags, description }) => {
+  try {
+    const metaPath = path.join(LIBRARY_DIR, `${id}.json`)
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+    meta.tags = Array.from(new Set([...(meta.tags || []), ...(tags || [])]))
+    if (description) meta.description = description
     fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
     return { success: true }
   } catch(e) { return { success: false, error: e.message } }
@@ -301,10 +442,16 @@ ipcMain.handle('describe-image', async (_, { dataUrl }) => {
   const host = cfg_.ollamaHost || 'http://127.0.0.1:11434'
 
   const body = JSON.stringify({
-    model: 'moondream',
+    // moondream is fast but small and prone to hallucinating details (e.g.
+    // calling spiky hair "a helmet with an emblem"). llama3.2-vision would
+    // be stronger but this Ollama install can't actually run it (mllama
+    // architecture unsupported by the installed runtime) — llava is the
+    // best working option here, and testing confirms it stays grounded
+    // instead of inventing objects that aren't there.
+    model: 'llava:7b',
     messages: [{
       role: 'user',
-      content: 'Describe this image in rich visual detail — colors, style, armor design, lighting, mood, composition. Write it as a detailed artist description that could be used as a reference.',
+      content: 'Describe this character for use in an image-generation prompt. Go feature by feature: hair (color, style, length), face (eyes, expression), outfit/armor (colors, shape, any emblems — only if clearly visible), pose, and background/lighting. Be concrete and literal about what is actually visible — do not guess at or invent details you are not confident about. Keep it as a single flowing description, no headers or bullet points.',
       images: [dataUrl.replace(/^data:[^;]+;base64,/, '')]
     }],
     stream: false
@@ -344,6 +491,7 @@ ipcMain.handle('send-to-vex', async (_, payload) => {
   // If we get a dataUrl, run Moondream first to describe it before forwarding to Vex.
   let description = payload?.description
   const dataUrl = payload?.dataUrl
+  const prompt = payload?.prompt || ''
 
   if (!description && dataUrl) {
     try {
@@ -384,7 +532,7 @@ ipcMain.handle('send-to-vex', async (_, payload) => {
   if (!description) return { ok: false, error: 'no description to send' }
 
   return new Promise((resolve) => {
-    const body = JSON.stringify({ description, dataUrl })
+    const body = JSON.stringify({ description, dataUrl, prompt })
     const req = http.request({
       method: 'POST',
       hostname: '127.0.0.1',
@@ -404,6 +552,71 @@ ipcMain.handle('send-to-vex', async (_, payload) => {
     })
     req.on('error', () => resolve({ ok: false, error: 'Vex not running' }))
     req.setTimeout(3000, () => { req.destroy(); resolve({ ok: false, error: 'Vex timed out' }) })
+    req.write(body)
+    req.end()
+  })
+})
+
+// ── Vision critique (Stage 4) + refine-with-Vex (Stage 5, critique+suggest
+// only — no auto-generation, see design decision 2026-07-16) ─────────────
+function postJsonToOllama(host, urlPath, body, timeoutMs = 90000) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlPath, host)
+    const data = JSON.stringify(body)
+    const req = http.request(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }
+    }, (res) => {
+      let raw = ''
+      res.on('data', d => raw += d)
+      res.on('end', () => { try { resolve(JSON.parse(raw)) } catch(e) { reject(e) } })
+    })
+    req.on('error', reject)
+    req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('Ollama timed out — is it running?')) })
+    req.write(data)
+    req.end()
+  })
+}
+
+ipcMain.handle('critique-generation', async (_, { dataUrl, originalPrompt }) => {
+  if (!dataUrl || !originalPrompt) return { success: false, error: 'image and prompt required' }
+  try {
+    const cfg_ = loadConfig()
+    const critique = await analyzeGeneration({
+      postJson: postJsonToOllama,
+      ollamaHost: cfg_.ollamaHost || 'http://127.0.0.1:11434',
+      model: cfg_.visionCritiqueModel || 'gemma4:e4b',
+      imageBase64: dataUrl,
+      originalPrompt
+    })
+    return { success: true, critique }
+  } catch(e) {
+    return { success: false, error: e.message }
+  }
+})
+
+const VEX_REFINE_PORT = 47289
+
+ipcMain.handle('refine-with-vex', async (_, { originalPrompt, critique }) => {
+  if (!originalPrompt || !critique) return { ok: false, error: 'prompt and critique required' }
+  return new Promise((resolve) => {
+    const body = JSON.stringify({ originalPrompt, critique })
+    const req = http.request({
+      method: 'POST',
+      hostname: '127.0.0.1',
+      port: VEX_REFINE_PORT,
+      path: '/refine-prompt',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+    }, (res) => {
+      let raw = ''
+      res.on('data', d => raw += d)
+      res.on('end', () => {
+        try { resolve(JSON.parse(raw)) }
+        catch(e) { resolve({ ok: false, error: 'bad response from Vex' }) }
+      })
+    })
+    req.on('error', () => resolve({ ok: false, error: 'Vex not running' }))
+    req.setTimeout(90000, () => { req.destroy(); resolve({ ok: false, error: 'Vex timed out' }) })
     req.write(body)
     req.end()
   })
@@ -455,13 +668,19 @@ ${knowledge}${danbooruContext}`
     ? `Description: ${description}\nStyle references from library: ${selectedTags.join(', ')}`
     : `Description: ${description}`
 
+  // No num_ctx here used to mean Ollama's small built-in default — the
+  // loaded knowledge bases alone (guyver.md + alita.md + raven-armor.md)
+  // run ~4.5K tokens, before the system wrapper/Danbooru tags/description
+  // are even added, so this was very likely already past that default and
+  // silently dropping the reference material Ask Vex exists to use.
   const body = JSON.stringify({
     model,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userMsg }
     ],
-    stream: false
+    stream: false,
+    options: { num_ctx: 8192 }
   })
 
   try {
@@ -497,23 +716,55 @@ ${knowledge}${danbooruContext}`
 
 // ── ComfyUI generation ───────────────────────────────────
 // Queue a prompt to ComfyUI and poll for result
-ipcMain.handle('generate-image', async (event, { prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImages, refStrength, loraName, loraStrength }) => {
+async function generateImage({ prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImages, refStrength, loraName, loraStrength, seed, hiresFix, controlImage, controlNetName, controlStrength, img2imgSource, denoise }) {
   const cfg_ = loadConfig()
   const host = cfg_.comfyHost
 
-  // Upload first ref image to ComfyUI if provided
-  let refImageFilename = null
-  if (refImages && refImages.length > 0) {
+  // img2img: start diffusion FROM this exact image's pixels instead of pure
+  // noise, only partially redrawing it based on `denoise`. This is what
+  // actually reproduces a reference closely — IPAdapter (below) only ever
+  // extracts a fuzzy semantic summary of the reference, never its actual
+  // pixels, so it was never going to output something that looks like the
+  // source image no matter how it's tuned.
+  let img2imgFilename = null
+  if (img2imgSource) {
     try {
-      const uploaded = await uploadImageToComfy(host, refImages[0])
-      refImageFilename = uploaded.name
+      const uploaded = await uploadImageToComfy(host, img2imgSource)
+      img2imgFilename = uploaded.name
     } catch(e) {
-      console.error('IP-Adapter upload failed:', e.message)
+      console.error('img2img upload failed:', e.message)
     }
   }
 
-  // Build workflow — with IP-Adapter if ref image uploaded
-  const workflow = buildWorkflow({ prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImageFilename, refStrength: refStrength || 0.6, loraName, loraStrength })
+  // Upload ALL ref images to ComfyUI if provided — previously only
+  // refImages[0] was ever used, so picking multiple library references did
+  // nothing beyond the first. buildWorkflow batches whatever comes back here
+  // and averages their IPAdapter embeddings for a stronger identity signal.
+  let refImageFilenames = []
+  if (refImages && refImages.length > 0) {
+    for (const img of refImages) {
+      try {
+        const uploaded = await uploadImageToComfy(host, img)
+        refImageFilenames.push(uploaded.name)
+      } catch(e) {
+        console.error('IP-Adapter upload failed:', e.message)
+      }
+    }
+  }
+
+  // Upload the composition/pose reference image if one was picked
+  let controlImageFilename = null
+  if (controlImage && controlNetName) {
+    try {
+      const uploaded = await uploadImageToComfy(host, controlImage)
+      controlImageFilename = uploaded.name
+    } catch(e) {
+      console.error('ControlNet upload failed:', e.message)
+    }
+  }
+
+  // Build workflow — with IP-Adapter if ref image uploaded, ControlNet if composition image uploaded
+  const { workflow, usedSeed } = buildWorkflow({ prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImageFilenames, refStrength: refStrength || 0.6, loraName, loraStrength, seed, hiresFix, controlImageFilename, controlNetName, controlStrength: controlStrength || 0.8, img2imgFilename, denoise })
 
   try {
     // Queue prompt
@@ -532,58 +783,190 @@ ipcMain.handle('generate-image', async (event, { prompt, negPrompt, steps, cfg, 
     const outPath = path.join(OUTPUT_DIR, outName)
     fs.writeFileSync(outPath, imgData)
     const dataUrl = 'data:image/png;base64,' + imgData.toString('base64')
-    return { success: true, dataUrl, outPath, filename: outName }
+    return { success: true, dataUrl, outPath, filename: outName, seed: usedSeed }
   } catch(e) {
     return { success: false, error: e.message }
   }
-})
+}
+ipcMain.handle('generate-image', (event, payload) => generateImage(payload))
 
 // List available checkpoints from ComfyUI
-ipcMain.handle('list-checkpoints', async () => {
+async function listCheckpoints() {
   try {
     const cfg_ = loadConfig()
     const data = await getJson(`${cfg_.comfyHost}/object_info/CheckpointLoaderSimple`)
     const ckpts = data?.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0] || []
-    return ckpts
+    // Flux models are UNET-only files (no bundled VAE/CLIP like an SDXL
+    // checkpoint), so they live in diffusion_models/ and aren't listed by
+    // CheckpointLoaderSimple at all. Prefixed so buildWorkflow can tell
+    // "this needs the Flux graph" apart from a normal SDXL checkpoint pick.
+    let fluxModels = []
+    try {
+      const unetData = await getJson(`${cfg_.comfyHost}/object_info/UNETLoader`)
+      fluxModels = (unetData?.UNETLoader?.input?.required?.unet_name?.[0] || [])
+        .map(name => `FLUX::${name}`)
+    } catch(e) {}
+    return [...ckpts, ...fluxModels]
   } catch(e) { return [] }
-})
+}
+ipcMain.handle('list-checkpoints', () => listCheckpoints())
 
 // List available LoRAs from ComfyUI
-ipcMain.handle('list-loras', async () => {
+async function listLoras() {
   try {
     const cfg_ = loadConfig()
     const data = await getJson(`${cfg_.comfyHost}/object_info/LoraLoader`)
     const loras = data?.LoraLoader?.input?.required?.lora_name?.[0] || []
     return loras
   } catch(e) { return [] }
-})
+}
+ipcMain.handle('list-loras', () => listLoras())
+
+// List available ControlNet models from ComfyUI
+async function listControlnets() {
+  try {
+    const cfg_ = loadConfig()
+    const data = await getJson(`${cfg_.comfyHost}/object_info/ControlNetLoader`)
+    const nets = data?.ControlNetLoader?.input?.required?.control_net_name?.[0] || []
+    return nets
+  } catch(e) { return [] }
+}
+ipcMain.handle('list-controlnets', () => listControlnets())
 
 // ── Helpers ──────────────────────────────────────────────
-function buildWorkflow({ prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImageFilename, refStrength, loraName, loraStrength }) {
-  // Auto-detect Lightning / Turbo / Hyper checkpoints — they need very different sampler params
+// Flux uses a completely different graph from SDXL — a bare UNET (no
+// bundled VAE/CLIP) plus a separate T5+CLIP-L text encoder pair and a
+// distilled guidance value instead of real CFG. LoRA/IPAdapter/ControlNet
+// from the SDXL path don't carry over (different model formats entirely),
+// so this is deliberately a separate, minimal builder rather than bolting
+// Flux support onto buildWorkflow's SDXL-specific node wiring.
+function buildFluxWorkflow({ prompt, steps, width, height, seed, img2imgFilename, denoise, unetName }) {
+  const usedSeed = (seed !== null && seed !== undefined && !Number.isNaN(seed))
+    ? seed
+    : Math.floor(Math.random() * 9999999999)
+
+  const workflow = {
+    "1": { class_type: "UNETLoader", inputs: { unet_name: unetName, weight_dtype: "default" } },
+    "2": { class_type: "DualCLIPLoader", inputs: { clip_name1: "clip_l.safetensors", clip_name2: "t5xxl_fp8_e4m3fn.safetensors", type: "flux" } },
+    "3": { class_type: "VAELoader", inputs: { vae_name: "ae.safetensors" } },
+    "4": { class_type: "CLIPTextEncode", inputs: { text: prompt || "", clip: ["2", 0] } },
+    "5": { class_type: "FluxGuidance", inputs: { conditioning: ["4", 0], guidance: 3.5 } },
+    "8": { class_type: "VAEDecode", inputs: { samples: ["7", 0], vae: ["3", 0] } },
+    "9": { class_type: "SaveImage", inputs: { images: ["8", 0], filename_prefix: "vax_flux" } }
+  }
+
+  let startingLatentRef
+  if (img2imgFilename) {
+    workflow["10"] = { class_type: "LoadImage", inputs: { image: img2imgFilename, upload: "image" } }
+    workflow["11"] = { class_type: "VAEEncode", inputs: { pixels: ["10", 0], vae: ["3", 0] } }
+    startingLatentRef = ["11", 0]
+  } else {
+    workflow["6"] = { class_type: "EmptySD3LatentImage", inputs: { width: width || 1024, height: height || 1024, batch_size: 1 } }
+    startingLatentRef = ["6", 0]
+  }
+
+  // Flux is guidance-distilled — FluxGuidance carries the real steering, so
+  // KSampler's cfg stays at 1.0 (a real cfg value here double-applies
+  // guidance and typically burns/over-saturates the image). "negative" is
+  // still a required KSampler input even though Flux doesn't use
+  // classifier-free guidance in the SDXL sense; wiring it to the same
+  // conditioning as positive is the standard no-op for this.
+  workflow["7"] = { class_type: "KSampler", inputs: {
+    model: ["1", 0], positive: ["5", 0], negative: ["4", 0], latent_image: startingLatentRef,
+    seed: usedSeed, steps: steps || 20, cfg: 1.0, sampler_name: "euler", scheduler: "simple",
+    denoise: img2imgFilename ? (denoise || 0.45) : 1.0
+  } }
+
+  return { workflow, usedSeed }
+}
+
+function buildWorkflow({ prompt, negPrompt, steps, cfg, sampler, scheduler, width, height, checkpoint, refImageFilenames, refStrength, loraName, loraStrength, seed, hiresFix, controlImageFilename, controlNetName, controlStrength, img2imgFilename, denoise }) {
+  if (checkpoint && checkpoint.startsWith('FLUX::')) {
+    return buildFluxWorkflow({ prompt, steps, width, height, seed, img2imgFilename, denoise, unetName: checkpoint.slice('FLUX::'.length) })
+  }
+
+  refImageFilenames = refImageFilenames || []
+  // Auto-detect Lightning / Turbo / Hyper checkpoints — they need a different
+  // sampler/scheduler pairing to not garble. Sampler/scheduler aren't
+  // user-facing sliders, so auto-tuning them is safe. Steps/CFG ARE
+  // user-facing sliders (Detail/Focus in Advanced) — this used to silently
+  // force those back down too, which meant there was no way to actually try
+  // "Lightning checkpoint, more steps" from the UI. Respect whatever the
+  // user set; the UI suggests good starting values on checkpoint select
+  // instead (see checkpointSel's onchange in index.html).
   const ckptLower = (checkpoint || '').toLowerCase()
   const isLightning = ckptLower.includes('lightning') || ckptLower.includes('hyper') || ckptLower.includes('turbo')
   if (isLightning) {
-    if (!steps || steps > 12) steps = 6
-    if (cfg == null || cfg > 3) cfg = 2
     if (!sampler || sampler === 'euler') sampler = 'dpmpp_sde'
     if (!scheduler || scheduler === 'normal') scheduler = 'karras'
   }
 
+  // A locked seed (from the UI) reproduces the same image; otherwise roll a
+  // fresh one and hand it back to the caller so it can be shown/locked.
+  const usedSeed = (seed !== null && seed !== undefined && !Number.isNaN(seed))
+    ? seed
+    : Math.floor(Math.random() * 9999999999)
+
   // Node "12" = LoraLoader (if used), sits between checkpoint and everything else
   const baseModelRef = loraName ? ["12", 0] : ["1", 0]
   const baseClipRef  = loraName ? ["12", 1] : ["1", 1]
-  const modelRef     = refImageFilename ? ["10", 0] : baseModelRef
+  const modelRef     = refImageFilenames.length > 0 ? ["10", 0] : baseModelRef
   // KSampler always uses modelRef which points to IPAdapterAdvanced output if ref image present
+
+  const finalSteps = steps || 30
 
   const workflow = {
     "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: checkpoint || "sd_xl_base_1.0.safetensors" } },
     "2": { class_type: "CLIPTextEncode", inputs: { text: prompt || "", clip: baseClipRef } },
     "3": { class_type: "CLIPTextEncode", inputs: { text: negPrompt || "blurry, low quality, watermark", clip: baseClipRef } },
-    "4": { class_type: "EmptyLatentImage", inputs: { width: width || 1024, height: height || 1024, batch_size: 1 } },
-    "5": { class_type: "KSampler", inputs: { model: modelRef, positive: ["2", 0], negative: ["3", 0], latent_image: ["4", 0], seed: Math.floor(Math.random() * 9999999999), steps: steps || 30, cfg: cfg || 7, sampler_name: sampler || "euler", scheduler: scheduler || "normal", denoise: 1.0 } },
     "6": { class_type: "VAEDecode", inputs: { samples: ["5", 0], vae: ["1", 2] } },
     "7": { class_type: "SaveImage", inputs: { images: ["6", 0], filename_prefix: "vax" } }
+  }
+
+  // img2img: encode the actual reference image into latent space and start
+  // the KSampler from THAT instead of empty noise, at less than full denoise
+  // so the result stays visually close to the source instead of being
+  // reconstructed from scratch off a text/IPAdapter summary of it.
+  let startingLatentRef
+  if (img2imgFilename) {
+    workflow["15"] = { class_type: "LoadImage", inputs: { image: img2imgFilename, upload: "image" } }
+    workflow["16"] = { class_type: "VAEEncode", inputs: { pixels: ["15", 0], vae: ["1", 2] } }
+    startingLatentRef = ["16", 0]
+  } else {
+    workflow["4"] = { class_type: "EmptyLatentImage", inputs: { width: width || 1024, height: height || 1024, batch_size: 1 } }
+    startingLatentRef = ["4", 0]
+  }
+
+  workflow["5"] = { class_type: "KSampler", inputs: {
+    model: modelRef, positive: ["2", 0], negative: ["3", 0], latent_image: startingLatentRef,
+    seed: usedSeed, steps: finalSteps, cfg: cfg || 7, sampler_name: sampler || "euler",
+    scheduler: scheduler || "normal",
+    // img2img denoise: lower = closer to the source image, higher = more
+    // freedom to diverge. 1.0 (full noise / from-scratch) when there's no
+    // starting image to preserve.
+    denoise: img2imgFilename ? (denoise || 0.45) : 1.0
+  } }
+
+  // Hi-res fix: upscale the first-pass latent 1.5x, then run it back through
+  // a second, low-denoise KSampler pass — the standard SD two-pass trick for
+  // sharper detail than a single pass at the target resolution gets you.
+  // Same seed as pass 1 (keeps it reproducible alongside seed-lock), fewer
+  // steps (it's refining, not composing from scratch).
+  if (hiresFix) {
+    workflow["13"] = { class_type: "LatentUpscale", inputs: {
+      samples: ["5", 0],
+      upscale_method: "nearest-exact",
+      width: Math.round((width || 1024) * 1.5 / 8) * 8,
+      height: Math.round((height || 1024) * 1.5 / 8) * 8,
+      crop: "disabled"
+    }}
+    workflow["14"] = { class_type: "KSampler", inputs: {
+      model: modelRef, positive: ["2", 0], negative: ["3", 0], latent_image: ["13", 0],
+      seed: usedSeed, steps: Math.max(8, Math.round(finalSteps / 2)),
+      cfg: cfg || 7, sampler_name: sampler || "euler", scheduler: scheduler || "normal",
+      denoise: 0.5
+    }}
+    workflow["6"].inputs.samples = ["14", 0]
   }
 
   // LoRA node — injects between checkpoint and the rest
@@ -597,31 +980,92 @@ function buildWorkflow({ prompt, negPrompt, steps, cfg, sampler, scheduler, widt
     }}
   }
 
-  // Add IP-Adapter nodes if a reference image was uploaded
-  // Uses explicit loaders with exact filenames
-  if (refImageFilename) {
+  // Add IP-Adapter nodes if reference image(s) were uploaded.
+  // Multiple references get resized to a common size (ImageBatch requires
+  // matching dimensions) and batched together, then IPAdapterAdvanced's own
+  // combine_embeds averages their embeddings into one stronger identity
+  // signal — previously only the first reference was ever used at all, so
+  // adding several to the library did nothing beyond picking one.
+  if (refImageFilenames.length > 0) {
     workflow["8"]  = { class_type: "IPAdapterModelLoader", inputs: {
       ipadapter_file: "ip-adapter_sdxl.safetensors"
     }}
     workflow["9"]  = { class_type: "CLIPVisionLoader", inputs: {
       clip_name: "clip-vit-h-sdxl.safetensors"
     }}
-    workflow["11"] = { class_type: "LoadImage", inputs: { image: refImageFilename, upload: "image" } }
+
+    let batchedImageRef
+    if (refImageFilenames.length === 1) {
+      workflow["11-0"] = { class_type: "LoadImage", inputs: { image: refImageFilenames[0], upload: "image" } }
+      batchedImageRef = ["11-0", 0]
+    } else {
+      refImageFilenames.forEach((filename, i) => {
+        workflow[`11-${i}`] = { class_type: "LoadImage", inputs: { image: filename, upload: "image" } }
+        // IPAdapter's CLIP vision encoder works at 224x224 anyway, so
+        // resizing to a shared size for batching loses nothing meaningful.
+        workflow[`11r-${i}`] = { class_type: "ImageScale", inputs: {
+          image: [`11-${i}`, 0], upscale_method: "lanczos", width: 1024, height: 1024, crop: "center"
+        }}
+      })
+      workflow["11-batch"] = { class_type: "ImageBatchMulti", inputs: {
+        inputcount: refImageFilenames.length,
+        ...Object.fromEntries(refImageFilenames.map((_, i) => [`image_${i + 1}`, [`11r-${i}`, 0]]))
+      }}
+      batchedImageRef = ["11-batch", 0]
+    }
+
     workflow["10"] = { class_type: "IPAdapterAdvanced", inputs: {
       model:        baseModelRef,
       ipadapter:    ["8", 0],
       clip_vision:  ["9", 0],
-      image:        ["11", 0],
-      weight:       refStrength || 0.8,
+      image:        batchedImageRef,
+      weight:       refStrength || 0.6,
+      // "strong style transfer" makes the WHOLE image (composition, colors,
+      // scene) match the reference, burying the text prompt — fine for "make
+      // this look like that photo," wrong for "carry this character's design
+      // into a new scene I'm describing." "linear" (this node's standard
+      // balanced mode — "prompt is more important" isn't a real option here)
+      // at a moderate weight lets the reference nudge identity/style while
+      // the prompt still drives the actual scene content.
       weight_type:  "linear",
       start_at:     0.0,
       end_at:       1.0,
-      combine_embeds: "concat",
+      // "norm average" collapses the whole batch into one averaged identity
+      // signal instead of concatenating each image as a separate set of
+      // tokens — what you actually want when the images are all the same
+      // character and you're after one consistent, stronger signal.
+      combine_embeds: refImageFilenames.length > 1 ? "norm average" : "concat",
       embeds_scaling: "V only"
     }}
   }
 
-  return workflow
+  // ControlNet — composition/pose reference. The picked image is run through
+  // ComfyUI's built-in Canny edge-detect (no extra preprocessor nodes needed)
+  // and used to constrain layout/pose, separate from IP-Adapter's "what does
+  // it look like" style signal above. Patches the KSampler(s) built earlier
+  // rather than being wired in up front, same pattern hiresFix uses.
+  if (controlImageFilename && controlNetName) {
+    workflow["15"] = { class_type: "LoadImage", inputs: { image: controlImageFilename, upload: "image" } }
+    workflow["16"] = { class_type: "Canny", inputs: { image: ["15", 0], low_threshold: 0.4, high_threshold: 0.8 } }
+    workflow["17"] = { class_type: "ControlNetLoader", inputs: { control_net_name: controlNetName } }
+    workflow["18"] = { class_type: "ControlNetApplyAdvanced", inputs: {
+      positive:      ["2", 0],
+      negative:      ["3", 0],
+      control_net:   ["17", 0],
+      image:         ["16", 0],
+      strength:      controlStrength || 0.8,
+      start_percent: 0.0,
+      end_percent:   1.0
+    }}
+    workflow["5"].inputs.positive = ["18", 0]
+    workflow["5"].inputs.negative = ["18", 1]
+    if (workflow["14"]) {
+      workflow["14"].inputs.positive = ["18", 0]
+      workflow["14"].inputs.negative = ["18", 1]
+    }
+  }
+
+  return { workflow, usedSeed }
 }
 
 function postJson(url, body) {
