@@ -1,0 +1,83 @@
+{
+  "identity": {
+    "name": "Reaper",
+    "classification": "Generation One of a new species — former human transformed into apex hybrid warrior",
+    "backstory_hook": "The world believes humanity lost a dying man. Instead, it accidentally created a new species."
+  },
+  "physical_appearance": {
+    "height": "6'7\"",
+    "build": "Athletic predator build",
+    "face": "Strong facial structure",
+    "hair": "Long black hair with a purple streak",
+    "eyes": "Dark violet eyes",
+    "distinguishing_features": ["Dark violet energy glow matching eye color"]
+  },
+  "silhouette": {
+    "overall_shape": "Broad shoulders, narrow waist, long limbs",
+    "movement_style": "Moves like Death from Darksiders despite immense size — unnatural grace",
+    "proportions": "Massive frame with a sleek silhouette designed for speed, not bulk-only"
+  },
+  "materials": {
+    "primary": ["Living carbon-fiber musculature", "Adaptive nanotechnology", "Biomechanical armor"],
+    "secondary": ["Yautja-crafted armor plating"],
+    "texture_notes": "Armor should read as grown/adaptive, not manufactured"
+  },
+  "color_language": {
+    "primary_colors": ["Midnight blue"],
+    "secondary_colors": ["Midnight purple"],
+    "energy_accent_colors": ["Dark purple energy channels"]
+  },
+  "equipment": {
+    "weapons": [
+      {
+        "name": "Reaver",
+        "description": "Black curved samurai blade, light-absorbing finish, ancient appearance",
+        "function": "Designed for speed and precision strikes"
+      }
+    ],
+    "tools": [],
+    "companions": ["Large black crow with purple underbelly"]
+  },
+  "armor_design": {
+    "technology_basis": "Biomechanical fusion of organic and adaptive nanotech",
+    "purpose": "Combat survivability and adaptive defense",
+    "design_influences": [
+      {"source": "Guyver", "contribution": "Biological armor concept"},
+      {"source": "Nanosuit", "contribution": "Adaptive nanotechnology aesthetic"},
+      {"source": "Yautja (Predator)", "contribution": "Warrior culture and hunting-focused armor design"},
+      {"source": "Death (Darksiders)", "contribution": "Silhouette and mask design language"}
+    ]
+  },
+  "environment": {
+    "location": "Jungle after a destroyed research facility",
+    "weather": "Clear with atmospheric haze",
+    "time_of_day": "Sunset",
+    "atmospheric_elements": ["Smoke", "Fallen debris", "Mist"]
+  },
+  "lighting": {
+    "primary_source": "Natural cinematic sunset",
+    "mood": "Cinematic, volumetric",
+    "accent_lighting": "Purple energy reflections from armor channels"
+  },
+  "emotional_tone": {
+    "narrative_moment": "A newly born species stands in a jungle after escaping a destroyed research facility, accompanied by a crow watching silently from his shoulder",
+    "mood_keywords": ["heroic", "mythological", "tragic undertone"]
+  },
+  "quality_directives": {
+    "render_style": "Photorealistic, AAA game character design, cinematic wallpaper",
+    "detail_level": "Ultra detailed"
+  },
+  "negative_prompt": {
+    "exclude": ["cartoonish", "low detail", "flat lighting", "inconsistent armor color"]
+  },
+  "continuity_tags": {
+    "project": "Project Reaper",
+    "character_id": "reaper_gen1_001",
+    "established_traits_locked": [
+      "Dark violet eyes",
+      "Reaver is always a curved black blade with light-absorbing finish",
+      "Midnight blue and midnight purple armor with dark purple energy channels",
+      "Companion crow is black with purple underbelly"
+    ]
+  }
+}
